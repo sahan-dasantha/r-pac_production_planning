@@ -13,6 +13,7 @@ import { isoToDisplay } from "../utils/dates";
 import { errorMessage } from "../utils/errors";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import "./JobPlans.css";
+import { OFFSET } from "../Config/Departments";
 
 const PAGE_SIZE = 50; // the same number as JobPagination in the backend
 
@@ -201,7 +202,8 @@ export default function JobPlans() {
     setDeleting(null);
     setUndo({
       ids: [deleting.id],
-      message: "Job plan deleted. The order is pending again on the Home tab.",
+      message:
+        "Job plan deleted. The order is pending again on Plan Order  tab.",
     });
 
     // If that was the only job on this page, step back one page.
@@ -431,7 +433,7 @@ export default function JobPlans() {
           ) : (
             <>
               No job plans in this selection yet.{" "}
-              <Link to="/">Plan the orders on Home.</Link>
+              <Link to={`${OFFSET}/plan`}>Plan the orders.</Link>
             </>
           )}
         </div>

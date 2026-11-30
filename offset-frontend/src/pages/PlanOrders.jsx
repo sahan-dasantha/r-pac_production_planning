@@ -12,6 +12,7 @@ import BatchCompleteDialog from "../Components/BatchCompleteDialog";
 import OrderDetails from "../Components/OrderDetails";
 import OrderList from "../Components/OrderList";
 import ReferenceModal from "../Components/ReferenceModal";
+import { OFFSET } from "../Config/Departments";
 import { errorMessage } from "../utils/errors";
 import {
   getSelectedBatch,
@@ -50,6 +51,11 @@ const todayText = () =>
     year: "numeric",
   });
 
+/**
+ * The "Plan orders" tab: go through the SO numbers of one sheet and plan each
+ * one (machine, UPs, colours, sides). Uploading and deleting sheets happens on
+ * the Home tab; here you only pick which sheet to work on.
+ */
 export default function PlanOrders() {
   const navigate = useNavigate(); // moves to another tab
 
@@ -81,14 +87,14 @@ export default function PlanOrders() {
     let timer;
 
     // If the server is not ready yet (or the first request fails), try again
-    // a little later instead of staying empty until the next upload.
+    // a little later instead of staying empty.
     function load(attempt) {
       Promise.all([listBatches(), getMachines()])
         .then(([list, machineList]) => {
           if (cancelled) return;
           setBatches(list);
           setMachines(machineList);
-          // The sheet chosen last time (here or on Job plans), else the newest upload.
+          // The sheet chosen last time (on Home or Job plans), else the newest upload.
           const saved = getSelectedBatch();
           const start = list.find((b) => String(b.id) === saved) ?? list[0];
           setBatchId(start?.id ?? null);
@@ -150,7 +156,7 @@ export default function PlanOrders() {
         : Number(value);
     if (id === batchId) return;
     setBatchId(id);
-    if (id !== null) saveSelectedBatch(id); // the Job plans tab follows this choice
+    if (id !== null) saveSelectedBatch(id); // the Home and Job plans tabs follow this choice
     // Clear everything that belonged to the old sheet. The orders of the new
     // sheet load by themselves (see the effect above).
     setOrders([]);
@@ -251,6 +257,7 @@ export default function PlanOrders() {
     <div className="home">
       <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{today}</p>
 
+      {/* Which sheet to work on. Uploading and deleting sheets is on the Home tab. */}
       <div className="sheet-picker">
         <label htmlFor="sheet-select">Sheet</label>
         <select
@@ -269,7 +276,9 @@ export default function PlanOrders() {
             </option>
           ))}
         </select>
-        {batches.length === 0 && <Link to="/">Upload a sheet on Home</Link>}
+        {!loading && batches.length === 0 && (
+          <Link to={OFFSET}>Upload a sheet on Home</Link>
+        )}
       </div>
 
       {loadError && (
@@ -307,8 +316,8 @@ export default function PlanOrders() {
             {loading
               ? "Loading..."
               : batchId !== null && orders.length === 0
-                ? "This sheet has no orders left. They were moved to a newer upload of the same orders. Delete the sheet if you no longer need it."
-                : "Upload an Excel sheet, then pick an order to see its details here."}
+                ? "This sheet has no orders left. They were moved to a newer upload of the same orders. Delete the sheet on the Home tab if you no longer need it."
+                : "Upload a sheet on the Home tab, then pick an order to see its details here."}
           </div>
         )}
       </div>
@@ -328,7 +337,7 @@ export default function PlanOrders() {
           planned={planned}
           skipped={skipped}
           onStay={() => setComplete(false)}
-          onOpenPlans={() => navigate("/job-plans")}
+          onOpenPlans={() => navigate(`${OFFSET}/job-plans`)}
         />
       )}
     </div>

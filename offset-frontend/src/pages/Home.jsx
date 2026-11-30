@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { deleteBatch, listBatches, uploadBatch } from "../api/jobs";
 import UploadPanel from "../Components/UploadPanel";
 import { errorMessage } from "../utils/errors";
+import { OFFSET } from "../Config/departments";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import "./Home.css";
 
@@ -248,7 +249,7 @@ export default function Home() {
               {current.skipped.toLocaleString("en-US")} skipped
             </div>
           </div>
-          <button type="button" onClick={() => navigate("/plan")}>
+          <button type="button" onClick={() => navigate(`${OFFSET}/plan`)}>
             Plan orders
           </button>
         </section>
