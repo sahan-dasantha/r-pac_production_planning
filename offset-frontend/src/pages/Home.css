@@ -431,6 +431,20 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+.breakdown button.tile-edit {
+  padding: 3px 10px; /* same size as .pill */
+  background: transparent;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -452,6 +466,11 @@
   color: var(--tile-text);
   font-size: 12px;
   font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .tile-value {
   margin-top: 4px;
