@@ -5,10 +5,10 @@ import { getDepartment } from "./Config/Departments";
 import ComingSoon from "./pages/ComingSoon";
 import DepartmentSelect from "./pages/DepartmentSelect";
 import Home from "./pages/Home";
-import JobPlans from "./pages/JobPlans";
-import Login from "./pages/Login";
 import MainSheet from "./pages/MainSheet";
-import PlanOrders from "./pages/PlanOrders";
+import Login from "./pages/Login";
+import References from "./pages/References";
+import JobPlans from "./pages/JobPlans";
 
 const offset = getDepartment("offset");
 
@@ -32,21 +32,12 @@ export default function App() {
         {/* OFF SET department: everything built so far */}
         <Route path="/offset" element={<AppLayout department={offset} />}>
           <Route index element={<Home />} />
-          <Route path="plan" element={<PlanOrders />} />
           <Route path="job-plans" element={<JobPlans />} />
           <Route path="main-sheet" element={<MainSheet />} />
+          <Route path="references" element={<References />} />
         </Route>
 
         {/* Old addresses (from before the departments) still work */}
-        <Route path="/plan" element={<Navigate to="/offset/plan" replace />} />
-        <Route
-          path="/job-plans"
-          element={<Navigate to="/offset/job-plans" replace />}
-        />
-        <Route
-          path="/main-sheet"
-          element={<Navigate to="/offset/main-sheet" replace />}
-        />
       </Route>
 
       {/* The login page sends people to "/" : forward them to the department list */}

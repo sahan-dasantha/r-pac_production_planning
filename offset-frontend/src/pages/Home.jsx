@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { deleteBatch, listBatches, uploadBatch } from "../api/jobs";
 import UploadPanel from "../Components/UploadPanel";
 import { errorMessage } from "../utils/errors";
-import { OFFSET } from "../Config/departments";
+import { OFFSET } from "../Config/Departments";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import "./Home.css";
 

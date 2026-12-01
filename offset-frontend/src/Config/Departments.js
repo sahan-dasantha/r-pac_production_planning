@@ -19,9 +19,9 @@ export const DEPARTMENTS = [
       "Upload order sheets, plan every order, review the job plans and keep the Main sheet.",
     tabs: [
       { to: OFFSET, label: "Home", end: true },
-      { to: `${OFFSET}/plan`, label: "Plan orders" },
-      { to: `${OFFSET}/job-plans`, label: "Job plans" },
-      { to: `${OFFSET}/main-sheet`, label: "Main sheet" },
+      { to: `${OFFSET}/job-plans`, label: "Job Plans" },
+      { to: `${OFFSET}/main-sheet`, label: "Main Sheet" },
+      { to: `${OFFSET}/references`, label: "References" },
     ],
   },
   { slug: "rfid", name: "RFID", ready: false },
