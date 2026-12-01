@@ -10,12 +10,9 @@
 export const OFFSET = "/offset";
 
 export const DEPARTMENTS = [
-  { slug: "pfl", name: "PFL", ready: false },
-  { slug: "flex", name: "FLEX", ready: false },
-  { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
   {
     slug: "offset",
-    name: "OFF SET",
+    name: "OFFSET",
     ready: true,
     path: OFFSET,
     description:
@@ -27,8 +24,11 @@ export const DEPARTMENTS = [
       { to: `${OFFSET}/main-sheet`, label: "Main sheet" },
     ],
   },
-  { slug: "thermal", name: "THERMAL", ready: false },
   { slug: "rfid", name: "RFID", ready: false },
+  { slug: "flexo", name: "FLEXO", ready: false },
+  { slug: "pfl", name: "PFL", ready: false },
+  { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
+  { slug: "thermal", name: "THERMAL", ready: false },
 ];
 
 export const getDepartment = (slug) => DEPARTMENTS.find((d) => d.slug === slug);
