@@ -124,3 +124,36 @@
 .sheet-table-note {
   font-size: 12px;
 }
+
+/* =====================================================================
+   NEW: clickable rows (click a row to highlight it)
+   ===================================================================== */
+.sheet-table tbody tr {
+  cursor: pointer;
+}
+
+/* Light highlight when the mouse is over a row. */
+.sheet-table tbody tr:hover td {
+  background: var(--gold-wash, #f7ecce);
+}
+
+/* The clicked row: stronger colour, plus a gold bar on its left edge. */
+.sheet-table tbody tr.selected td {
+  background: var(--gold-wash, #f7ecce);
+  font-weight: 600;
+}
+.sheet-table tbody tr.selected td:first-child {
+  box-shadow: inset 4px 0 0 var(--gold, #d4a72c);
+}
+
+/* A reference missing from the Main sheet stays red, even in the selected row. */
+.sheet-table tbody tr.selected td.ref-missing,
+.sheet-table tbody tr:hover td.ref-missing {
+  background: var(--danger-bg);
+}
+
+/* Keyboard focus (Tab key) */
+.sheet-table tbody tr:focus-visible {
+  outline: 2px solid var(--gold, #d4a72c);
+  outline-offset: -2px;
+}

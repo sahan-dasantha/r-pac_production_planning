@@ -60,6 +60,8 @@ function matches(row, columns, words) {
  * the sheet did not have is not shown (the server leaves it out), so a sheet
  * with fewer columns gives a narrower table.
  *
+ * Click a row to highlight it. Click the same row again to remove the highlight.
+ *
  * Props:
  *   batchId - the sheet to show (an upload batch id). Nothing is shown for null.
  */
@@ -69,6 +71,7 @@ export default function SheetTable({ batchId }) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState(null); // NEW: the highlighted row
 
   // ---------- Load the sheet whenever the chosen sheet changes ----------
   useEffect(() => {
@@ -78,6 +81,7 @@ export default function SheetTable({ batchId }) {
     setError("");
     setSearch("");
     setPage(1);
+    setSelectedId(null); // NEW: a different sheet starts with nothing highlighted
 
     getBatchReport(batchId)
       .then((data) => {
@@ -99,6 +103,9 @@ export default function SheetTable({ batchId }) {
   }, [batchId]);
 
   if (batchId === null || batchId === undefined) return null;
+
+  // NEW: click (or Enter / Space) on a row. Clicking the same row again clears it.
+  const toggleRow = (id) => setSelectedId((prev) => (prev === id ? null : id));
 
   // ---------- Search, then cut out the current page ----------
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -166,44 +173,62 @@ export default function SheetTable({ batchId }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((row) => (
-                    <tr key={row.id}>
-                      <td className="num">{row.position}</td>
-                      {report.columns.map((c) => {
-                        // Plan status: a small coloured word
-                        if (c.kind === "status") {
+                  {visible.map((row) => {
+                    const selected = row.id === selectedId; // NEW
+                    return (
+                      <tr
+                        key={row.id}
+                        className={selected ? "selected" : undefined} // NEW
+                        aria-selected={selected} // NEW
+                        tabIndex={0} // NEW: the row can be reached with Tab
+                        onClick={() => toggleRow(row.id)} // NEW
+                        onKeyDown={(e) => {
+                          // NEW: Enter or Space does the same as a click
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleRow(row.id);
+                          }
+                        }}
+                      >
+                        <td className="num">{row.position}</td>
+                        {report.columns.map((c) => {
+                          // Plan status: a small coloured word
+                          if (c.kind === "status") {
+                            return (
+                              <td key={c.key}>
+                                <span className={`st-tag ${row.status}`}>
+                                  {STATUS_LABEL[row.status]}
+                                </span>
+                              </td>
+                            );
+                          }
+                          // A reference that is not in the Main sheet yet is shown in red
+                          const missing =
+                            c.key === "reference_name" && row.ref_missing;
                           return (
-                            <td key={c.key}>
-                              <span className={`st-tag ${row.status}`}>
-                                {STATUS_LABEL[row.status]}
-                              </span>
+                            <td
+                              key={c.key}
+                              className={
+                                [
+                                  isNumber(c.kind) ? "num" : "",
+                                  missing ? "ref-missing" : "",
+                                ]
+                                  .join(" ")
+                                  .trim() || undefined
+                              }
+                              title={
+                                missing
+                                  ? "Not in the Main sheet yet"
+                                  : undefined
+                              }
+                            >
+                              {formatCell(c.kind, row[c.key])}
                             </td>
                           );
-                        }
-                        // A reference that is not in the Main sheet yet is shown in red
-                        const missing =
-                          c.key === "reference_name" && row.ref_missing;
-                        return (
-                          <td
-                            key={c.key}
-                            className={
-                              [
-                                isNumber(c.kind) ? "num" : "",
-                                missing ? "ref-missing" : "",
-                              ]
-                                .join(" ")
-                                .trim() || undefined
-                            }
-                            title={
-                              missing ? "Not in the Main sheet yet" : undefined
-                            }
-                          >
-                            {formatCell(c.kind, row[c.key])}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
