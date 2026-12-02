@@ -5,6 +5,26 @@ import "./SheetTable.css";
 
 const PAGE_SIZE = 50; // rows shown at a time
 
+// NEW: columns that are NOT shown in this table. The keys are the field names
+// from SHEET_COLUMNS in excel.py. The data is still saved and used for
+// planning: this only hides the columns on the Home tab.
+// To show a column again, delete its line. To hide another, add its key.
+const HIDDEN_COLUMNS = new Set([
+  "cs_person", // CS Person
+  "customer_po_no", // Customer PO No
+  "delivery_location", // Delivery Location
+  "fg_code", // FG Code
+  "reference_name", // FG Description
+  "planned_delivery_date", // Planned Delivery Date
+  "buyer_po", // Buyer PO
+  "customer_material_no", // Customer Material No
+  "unit_price", // Unit Price ($)
+  "discount", // Discount (%)
+  "line_total", // Line Total ($)
+  "released_to_planning", // Work Ticket Released to Planning
+  "received_by_planning", // Work Ticket Received by Planning
+]);
+
 const STATUS_LABEL = {
   pending: "Pending",
   planned: "Planned",
@@ -43,6 +63,7 @@ const isNumber = (kind) =>
 
 // Every typed word must appear somewhere in the row (any order, any case):
 // "hirdaramani urgency" finds a Hirdaramani order with type CUSTOMER URGENCY.
+// Only the columns that are shown are searched.
 function matches(row, columns, words) {
   const text = columns
     .map((c) =>
@@ -56,9 +77,9 @@ function matches(row, columns, words) {
 /**
  * The uploaded Excel sheet as a table, for the Home page.
  *
- * It shows every column of the Planning Report that the sheet had. A column
- * the sheet did not have is not shown (the server leaves it out), so a sheet
- * with fewer columns gives a narrower table.
+ * It shows the columns of the Planning Report that the sheet had, except the
+ * ones listed in HIDDEN_COLUMNS above. A column the sheet did not have is not
+ * shown either (the server leaves it out).
  *
  * Click a row to highlight it. Click the same row again to remove the highlight.
  *
@@ -71,7 +92,7 @@ export default function SheetTable({ batchId }) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState(null); // NEW: the highlighted row
+  const [selectedId, setSelectedId] = useState(null); // the highlighted row
 
   // ---------- Load the sheet whenever the chosen sheet changes ----------
   useEffect(() => {
@@ -81,7 +102,7 @@ export default function SheetTable({ batchId }) {
     setError("");
     setSearch("");
     setPage(1);
-    setSelectedId(null); // NEW: a different sheet starts with nothing highlighted
+    setSelectedId(null); // a different sheet starts with nothing highlighted
 
     getBatchReport(batchId)
       .then((data) => {
@@ -104,16 +125,19 @@ export default function SheetTable({ batchId }) {
 
   if (batchId === null || batchId === undefined) return null;
 
-  // NEW: click (or Enter / Space) on a row. Clicking the same row again clears it.
+  // Click (or Enter / Space) on a row. Clicking the same row again clears it.
   const toggleRow = (id) => setSelectedId((prev) => (prev === id ? null : id));
+
+  // NEW: the columns to show = the sheet's columns minus the hidden ones
+  const columns = report
+    ? report.columns.filter((c) => !HIDDEN_COLUMNS.has(c.key))
+    : [];
 
   // ---------- Search, then cut out the current page ----------
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const allRows = report?.rows ?? [];
   const rows = report
-    ? allRows.filter(
-        (r) => words.length === 0 || matches(r, report.columns, words),
-      )
+    ? allRows.filter((r) => words.length === 0 || matches(r, columns, words))
     : [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -128,7 +152,7 @@ export default function SheetTable({ batchId }) {
           {report && (
             <p className="sheet-table-sub">
               {report.batch.filename} · {report.total.toLocaleString("en-US")}{" "}
-              orders · {report.columns.length - 1} columns
+              orders · {columns.length - 1} columns
             </p>
           )}
         </div>
@@ -162,7 +186,7 @@ export default function SheetTable({ batchId }) {
                 <thead>
                   <tr>
                     <th className="num">No.</th>
-                    {report.columns.map((c) => (
+                    {columns.map((c) => (
                       <th
                         key={c.key}
                         className={isNumber(c.kind) ? "num" : undefined}
@@ -174,16 +198,16 @@ export default function SheetTable({ batchId }) {
                 </thead>
                 <tbody>
                   {visible.map((row) => {
-                    const selected = row.id === selectedId; // NEW
+                    const selected = row.id === selectedId;
                     return (
                       <tr
                         key={row.id}
-                        className={selected ? "selected" : undefined} // NEW
-                        aria-selected={selected} // NEW
-                        tabIndex={0} // NEW: the row can be reached with Tab
-                        onClick={() => toggleRow(row.id)} // NEW
+                        className={selected ? "selected" : undefined}
+                        aria-selected={selected}
+                        tabIndex={0} // the row can be reached with Tab
+                        onClick={() => toggleRow(row.id)}
                         onKeyDown={(e) => {
-                          // NEW: Enter or Space does the same as a click
+                          // Enter or Space does the same as a click
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             toggleRow(row.id);
@@ -191,7 +215,7 @@ export default function SheetTable({ batchId }) {
                         }}
                       >
                         <td className="num">{row.position}</td>
-                        {report.columns.map((c) => {
+                        {columns.map((c) => {
                           // Plan status: a small coloured word
                           if (c.kind === "status") {
                             return (
@@ -203,6 +227,7 @@ export default function SheetTable({ batchId }) {
                             );
                           }
                           // A reference that is not in the Main sheet yet is shown in red
+                          // (only visible while the FG Description column is shown)
                           const missing =
                             c.key === "reference_name" && row.ref_missing;
                           return (
