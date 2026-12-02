@@ -322,6 +322,8 @@ class BatchViewSet(
                 "missing_columns": parsed.missing,       # columns this sheet does not have
                 "ignored_columns": parsed.ignored,       # extra columns, not used
                 "cannot_plan": parsed.cannot_plan,       # missing columns that block planning
+                "skipped_other_departments": parsed.skipped_count,
+                "skipped_departments": parsed.skipped_departments,
             },
             status=status.HTTP_201_CREATED,
         )

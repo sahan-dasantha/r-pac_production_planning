@@ -137,6 +137,16 @@ export default function Home() {
         if (data.ignored_columns?.length) {
           note += ` Ignored: ${shortList(data.ignored_columns)}.`;
         }
+        // NEW: say how many rows of other departments were left out
+        if (data.skipped_other_departments) {
+          const names = shortList(
+            Object.entries(data.skipped_departments).map(
+              ([name, n]) => `${name} ${n.toLocaleString("en-US")}`,
+            ),
+          );
+          note += ` ${plural(data.skipped_other_departments, "row")} of other departments left out (${names}).`;
+        }
+
         notes.push(note);
       } catch (err) {
         const body = err.response?.data;

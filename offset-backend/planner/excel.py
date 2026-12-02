@@ -146,6 +146,11 @@ COMPULSORY_CELLS = {"so_number", "reference_name", "quantity"}
 # What a blank cell becomes in the other columns (anything not listed -> empty / None).
 BLANK_VALUE = {"noc": 0, "value": Decimal("0.00")}
 
+# Only the orders of these departments are kept, when the sheet has a Department
+# column. Compared with spaces collapsed and capitals ignored, so "Offset" and
+# "OFFSET " both match. If your sheet writes it differently (for example
+# "OFFSET PRINTING"), add that spelling here in lower case.
+ALLOWED_DEPARTMENTS = {"offset"}
 
 # ----------------------------------------------------------------------
 # Reading cells
@@ -288,7 +293,7 @@ def convert_cell(column, raw):
 class ParsedSheet:
     """What was read from an uploaded workbook."""
 
-    def __init__(self, rows, found_keys, ignored):
+    def __init__(self, rows, found_keys, ignored, skipped_departments=None):
         self.rows = rows                       # one dict per order (only the columns the sheet has)
         self.ignored = ignored                 # headings we do not use, e.g. ['Remarks']
         # Columns of the Planning Report that this sheet does not have:
@@ -297,6 +302,10 @@ class ParsedSheet:
         self.core_count = len(CORE_KEYS)
         # Missing columns that stop an order from being planned:
         self.cannot_plan = [LABELS[k] for k in NEEDED_FOR_PLANNING if k not in found_keys]
+        # NEW: rows left out because they belong to another department,
+        # e.g. {"FLEXO": 12, "(BLANK)": 3}
+        self.skipped_departments = skipped_departments or {}
+        self.skipped_count = sum(self.skipped_departments.values())
 
 
 def validate_rows(columns, rows):
@@ -335,6 +344,28 @@ def validate_rows(columns, rows):
         raise ExcelReadError("The sheet has a heading row but no orders below it.")
     return orders
 
+def filter_by_department(columns, rows):
+    """
+    Keep only the rows of the allowed department (OFFSET).
+    Returns (kept_rows, skipped) where skipped = {department name: row count}.
+
+    A sheet without a Department column cannot be filtered, so all its rows
+    are kept. A row with an empty Department is not OFFSET, so it is left out.
+    """
+    index = columns.get("department")
+    if index is None:
+        return rows, {}
+
+    kept, skipped = [], {}
+    for row_number, row in rows:
+        raw = row[index] if index < len(row) else None
+        name = "" if is_blank(raw) else to_text(raw)
+        if normalize_name(name) in ALLOWED_DEPARTMENTS:
+            kept.append((row_number, row))
+        else:
+            label = name.upper() or "(BLANK)"
+            skipped[label] = skipped.get(label, 0) + 1
+    return kept, skipped
 
 def parse_sales_orders(file):
     """Read an uploaded workbook. Returns a ParsedSheet."""
@@ -369,7 +400,17 @@ def parse_sales_orders(file):
             used = set(columns.values())
             ignored = [clean_name(cell) for i, cell in enumerate(header)
                        if i not in used and not is_blank(cell)]
-            return ParsedSheet(validate_rows(columns, rows), set(columns), ignored)
+                        # NEW: keep only the OFFSET rows BEFORE the cells are checked
+            rows, skipped = filter_by_department(columns, rows)
+            if not rows and skipped:
+                found = ", ".join(sorted(skipped))
+                raise ExcelReadError(
+                    f"The sheet has no OFFSET orders. Departments found: {found}. "
+                    "Nothing was uploaded."
+                )
+            return ParsedSheet(
+                validate_rows(columns, rows), set(columns), ignored, skipped
+            )
 
         if no_identifier:
             raise ExcelReadError(
