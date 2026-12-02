@@ -128,10 +128,15 @@ export default function SheetTable({ batchId }) {
   // Click (or Enter / Space) on a row. Clicking the same row again clears it.
   const toggleRow = (id) => setSelectedId((prev) => (prev === id ? null : id));
 
-  // NEW: the columns to show = the sheet's columns minus the hidden ones
-  const columns = report
+  // The columns to show = the sheet's columns minus the hidden ones, with
+  // "Plan status" moved to the front so it is the 2nd column (after "No.").
+  const shown = report
     ? report.columns.filter((c) => !HIDDEN_COLUMNS.has(c.key))
     : [];
+  const columns = [
+    ...shown.filter((c) => c.kind === "status"),
+    ...shown.filter((c) => c.kind !== "status"),
+  ];
 
   // ---------- Search, then cut out the current page ----------
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
