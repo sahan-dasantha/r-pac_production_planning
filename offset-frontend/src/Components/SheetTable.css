@@ -1,0 +1,126 @@
+/* =====================================================================
+   SHEET TABLE (src/Components/SheetTable.css)
+   The uploaded sheet shown as a table on the Home page.
+   Colours come from theme.css. The status colours have fallbacks, so this
+   file works wherever the component is placed.
+   ===================================================================== */
+
+/* The card around the whole table (same look as the other cards). */
+.sheet-table-card {
+  margin-top: 24px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+}
+
+/* Title and file name on the left, the search box on the right. */
+.sheet-table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.sheet-table-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.sheet-table-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sheet-table-head input[type="search"] {
+  width: min(320px, 100%);
+}
+
+.sheet-table-empty {
+  padding: 24px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The table scrolls inside this box (sideways AND up/down), so a wide sheet
+   never makes the whole page scroll, and the heading row stays in view. */
+.sheet-table-scroll {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sheet-table {
+  border: none;
+  width: max-content; /* as wide as its columns need */
+  min-width: 100%;
+}
+.sheet-table th,
+.sheet-table td {
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: nowrap; /* one line per cell; long text scrolls sideways */
+}
+.sheet-table thead th {
+  position: sticky;
+  top: 0; /* stays at the top while scrolling down */
+  z-index: 1;
+}
+
+/* Numbers line up on the right with equal-width digits. */
+.sheet-table th.num,
+.sheet-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A reference (FG Description) that is not in the Main sheet yet. */
+.sheet-table td.ref-missing {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Plan status: a small coloured word. */
+.st-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--gold-wash);
+  color: var(--muted);
+}
+.st-tag.planned {
+  background: var(--st-planned-bg, #e4f3ea);
+  color: var(--st-planned, #2f7d4f);
+}
+.st-tag.skipped {
+  background: var(--st-skipped-bg, #fbeed8);
+  color: var(--st-skipped, #b8741a);
+}
+
+/* Row count, hint and page buttons under the table. */
+.sheet-table-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sheet-table-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet-table-pager button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.sheet-table-note {
+  font-size: 12px;
+}

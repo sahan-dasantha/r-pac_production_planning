@@ -75,5 +75,12 @@ export const downloadJobsExcel = async (batchId) => {
   const match = /filename="?([^";]+)"?/.exec(
     res.headers["content-disposition"] || "",
   );
+
   return { blob: res.data, filename: match ? match[1] : "job-plans.xlsx" };
 };
+
+// GET /api/batches/<id>/report/ -> the uploaded sheet as a table for the Home page:
+// { batch, total, columns: [{key, label, kind}], rows: [...] }
+// Only the columns the sheet really had are listed in `columns`.
+export const getBatchReport = (batchId) =>
+  api.get(`/batches/${batchId}/report/`).then((r) => r.data);

@@ -5,10 +5,17 @@ import UploadPanel from "../Components/UploadPanel";
 import { errorMessage } from "../utils/errors";
 import { OFFSET } from "../Config/Departments";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
+import SheetTable from "../Components/SheetTable";
 import "./Home.css";
 
 const plural = (n, word) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+// ["A", "B", "C", "D", "E", "F", "G"] -> "A, B, C, D, E and 2 more" (keeps the message short)
+const shortList = (items, max = 5) =>
+  items.length <= max
+    ? items.join(", ")
+    : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
 
 // Today's date, e.g. "Thursday, 26 November 2026" (read from the computer's clock).
 const todayText = () =>
@@ -116,6 +123,19 @@ export default function Home() {
         let note = `${file.name}: ${parts.join(", ")}.`;
         if (data.missing_references) {
           note += ` ${plural(data.missing_references, "reference")} not in the Main sheet yet.`;
+        }
+        // NEW: say what the sheet had and did not have
+        if (data.columns_total) {
+          note += ` ${data.columns_found} of ${data.columns_total} report columns found.`;
+        }
+        if (data.cannot_plan?.length) {
+          note += ` Warning: these orders cannot be planned without: ${data.cannot_plan.join(", ")}.`;
+        }
+        if (data.missing_columns?.length) {
+          note += ` Not in this sheet (left empty): ${shortList(data.missing_columns)}.`;
+        }
+        if (data.ignored_columns?.length) {
+          note += ` Ignored: ${shortList(data.ignored_columns)}.`;
         }
         notes.push(note);
       } catch (err) {
@@ -260,6 +280,9 @@ export default function Home() {
           </div>
         )
       )}
+
+      {/* NEW: the uploaded sheet itself, as a table */}
+      <SheetTable batchId={batchId} />
     </div>
   );
 }
