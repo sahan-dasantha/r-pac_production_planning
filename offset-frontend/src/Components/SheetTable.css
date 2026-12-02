@@ -142,6 +142,7 @@
   background: var(--gold-wash, #f7ecce);
   font-weight: 600;
 }
+
 .sheet-table tbody tr.selected td:first-child {
   box-shadow: inset 4px 0 0 var(--gold, #d4a72c);
 }
@@ -156,4 +157,52 @@
 .sheet-table tbody tr:focus-visible {
   outline: 2px solid var(--gold, #d4a72c);
   outline-offset: -2px;
+}
+
+/* =====================================================================
+   NEW: the "No." column stays on the left while scrolling sideways,
+   so you can still see which row you are reading at the right-hand edge.
+   ===================================================================== */
+
+/* Cell borders must belong to the cells (not be shared), otherwise the
+   row lines of the frozen column would not move with it. */
+.sheet-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* The frozen cells in the body. They need a solid background, otherwise the
+   columns scrolling underneath would show through. */
+.sheet-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2; /* above the other body cells */
+  background: var(--surface, #fff);
+  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2); /* a soft edge on the right */
+}
+
+/* The "No." heading: frozen in BOTH directions (left and top), and above
+   every other heading and body cell. */
+.sheet-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* Hover and selected colours for the frozen cell. The colour is drawn on top
+   of a solid base, so it stays solid even if the theme colour is see-through. */
+.sheet-table tbody tr:hover td:first-child,
+.sheet-table tbody tr.selected td:first-child {
+  background:
+    linear-gradient(var(--gold-wash, #f7ecce), var(--gold-wash, #f7ecce)),
+    var(--surface, #fff);
+}
+
+/* The selected row keeps its gold bar, plus the soft right edge. */
+.sheet-table tbody tr.selected td:first-child {
+  box-shadow:
+    inset 4px 0 0 var(--gold, #d4a72c),
+    2px 0 4px -2px rgba(0, 0, 0, 0.2);
 }
