@@ -124,7 +124,7 @@ export default function Home() {
         if (data.missing_references) {
           note += ` ${plural(data.missing_references, "reference")} not in the Main sheet yet.`;
         }
-        // NEW: say what the sheet had and did not have
+        // Say what the sheet had and did not have
         if (data.columns_total) {
           note += ` ${data.columns_found} of ${data.columns_total} report columns found.`;
         }
@@ -137,16 +137,16 @@ export default function Home() {
         if (data.ignored_columns?.length) {
           note += ` Ignored: ${shortList(data.ignored_columns)}.`;
         }
-        // NEW: say how many rows of other departments were left out
+        // Say how many rows of other departments were left out (OFFSET filter).
+        // Harmless if the server does not send these fields.
         if (data.skipped_other_departments) {
           const names = shortList(
-            Object.entries(data.skipped_departments).map(
+            Object.entries(data.skipped_departments ?? {}).map(
               ([name, n]) => `${name} ${n.toLocaleString("en-US")}`,
             ),
           );
           note += ` ${plural(data.skipped_other_departments, "row")} of other departments left out (${names}).`;
         }
-
         notes.push(note);
       } catch (err) {
         const body = err.response?.data;
@@ -241,6 +241,26 @@ export default function Home() {
     }
   }
 
+  // ---------- NEW: an order of the sheet was edited or deleted ----------
+  // Called by the table. The "Sheet to plan" counts (planned / pending) may have
+  // changed, so load the sheet list again.
+  async function handleRowsChanged() {
+    try {
+      const list = await listBatches();
+      setBatches(list);
+      if (!list.some((b) => b.id === batchId)) {
+        // The sheet has no orders left, so it left the list: open the newest one.
+        const next = list[0]?.id ?? null;
+        setBatchId(next);
+        if (next !== null) saveSelectedBatch(next);
+      }
+    } catch {
+      setLoadError(
+        "The change was saved, but the sheet list could not be refreshed.",
+      );
+    }
+  }
+
   const current = batches.find((b) => b.id === batchId) ?? null;
 
   return (
@@ -291,8 +311,8 @@ export default function Home() {
         )
       )}
 
-      {/* NEW: the uploaded sheet itself, as a table */}
-      <SheetTable batchId={batchId} />
+      {/* The uploaded sheet itself, as a table (with Edit / Delete on each row) */}
+      <SheetTable batchId={batchId} onChanged={handleRowsChanged} />
     </div>
   );
 }

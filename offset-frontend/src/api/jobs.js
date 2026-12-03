@@ -84,3 +84,17 @@ export const downloadJobsExcel = async (batchId) => {
 // Only the columns the sheet really had are listed in `columns`.
 export const getBatchReport = (batchId) =>
   api.get(`/batches/${batchId}/report/`).then((r) => r.data);
+
+// PATCH /api/batches/<id>/rows/<order_id>/  -> edit one order of the sheet
+export const updateSheetRow = (batchId, orderId, changes) =>
+  api
+    .patch(`/batches/${batchId}/rows/${orderId}/`, changes)
+    .then((r) => r.data);
+
+// DELETE /api/batches/<id>/rows/<order_id>/ -> remove one order from the sheet
+export const deleteSheetRow = (batchId, orderId) =>
+  api.delete(`/batches/${batchId}/rows/${orderId}/`).then((r) => r.data);
+
+// POST /api/batches/<id>/rows/delete/  {ids: [..]} -> remove several orders from the sheet
+export const deleteSheetRows = (batchId, ids) =>
+  api.post(`/batches/${batchId}/rows/delete/`, { ids }).then((r) => r.data);
