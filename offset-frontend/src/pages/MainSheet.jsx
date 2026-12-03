@@ -514,7 +514,7 @@ export default function Mainsheet() {
                 <th className="num">NOC</th>
                 <th>References</th>
                 <th>Customer</th>
-                <th>Order Place</th>
+                <th>Order Place date</th>
                 <th className="num">Value</th>
                 <th className="num">Impression</th>
                 <th className="num">Total Impression</th>

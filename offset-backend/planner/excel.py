@@ -457,7 +457,7 @@ COLUMNS = [
     ("noc", "NOC", 10, "#,##0"),
     ("reference", "References", 46, None),
     ("customer", "Customer", 30, None),
-    ("order_place_date", "Order Place", 14, "DD/MM/YYYY"),
+    ("order_place_date", "Order place date", 14, "DD/MM/YYYY"),
     ("value", "Value", 14, "#,##0.00"),
     ("impressions", "Impression", 14, "#,##0"),
     ("total_impressions", "Total Impression", 18, "#,##0"),
