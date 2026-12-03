@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   deleteSheetRow,
   deleteSheetRows,
@@ -10,6 +10,7 @@ import { isoToDisplay } from "../utils/dates";
 import "./SheetTable.css";
 
 const PAGE_SIZE = 50; // rows shown at a time
+const UNDO_SECONDS = 20; // Undo delete option timeout
 
 // Columns that are NOT shown in this table. The keys are the field names
 // from SHEET_COLUMNS in excel.py. The data is still saved and used for
@@ -96,6 +97,9 @@ const count = (n) => n.toLocaleString("en-US");
  *  - Click a row to highlight it (click it again to remove the highlight).
  *  - Tick the checkboxes to select rows, then "Delete selected".
  *  - Every row also has its own Edit and Delete buttons.
+ *  - After a delete, an Undo bar is shown for UNDO_SECONDS seconds. The rows
+ *    are hidden at once, but the real delete on the server only runs when
+ *    the time is over. Undo cancels it.
  *
  * Props:
  *   batchId   - the sheet to show (an upload batch id). Nothing is shown for null.
@@ -112,17 +116,23 @@ export default function SheetTable({ batchId, onChanged }) {
 
   // Rows ticked with the checkboxes (a Set of order ids)
   const [checked, setChecked] = useState(() => new Set());
-  const [bulkBusy, setBulkBusy] = useState(false); // "Delete selected" running
 
   // Edit / delete one order
   const [notice, setNotice] = useState(""); // "saved" / "deleted" message
   const [rowError, setRowError] = useState(""); // a delete that failed
-  const [busyId, setBusyId] = useState(null); // the row being deleted
   const [editRow, setEditRow] = useState(null); // the row in the edit form
   const [draft, setDraft] = useState({}); // what is typed in the form
   const [fieldErrors, setFieldErrors] = useState({}); // {column key: message}
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // ---------- Undo the last delete ----------
+  // The rows are hidden at once, but the server delete only runs after
+  // UNDO_SECONDS. Undo cancels it. { rows: [...] } or null
+  const [undo, setUndo] = useState(null);
+  const pendingRef = useRef(null); // { batchId, rows, timer }
+  const batchIdRef = useRef(batchId);
+  batchIdRef.current = batchId;
 
   // ---------- Load the sheet whenever the chosen sheet changes ----------
   useEffect(() => {
@@ -135,6 +145,7 @@ export default function SheetTable({ batchId, onChanged }) {
     setSelectedId(null); // a different sheet starts with nothing highlighted
     setChecked(new Set()); // ... and nothing ticked
     setNotice("");
+    setUndo(null);
     setRowError("");
     setEditRow(null);
 
@@ -167,10 +178,18 @@ export default function SheetTable({ batchId, onChanged }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [editRow, saving]);
 
+  // If the planner switches sheet or leaves the page while an Undo is still
+  // waiting, finish that delete now (quietly) so it is not lost.
+  useEffect(() => {
+    return () => {
+      commitPending(true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId]);
+
   if (batchId === null || batchId === undefined) return null;
 
-  // True while any delete is running: every Edit / Delete button waits.
-  const working = busyId !== null || bulkBusy;
+  const allRows = report?.rows ?? [];
 
   // Click (or Enter / Space) on a row. Clicking the same row again clears it.
   const toggleRow = (id) => setSelectedId((prev) => (prev === id ? null : id));
@@ -260,91 +279,129 @@ export default function SheetTable({ batchId, onChanged }) {
     }
   }
 
-  // ---------- Delete one order from this sheet ----------
-  async function removeRow(row) {
-    if (working) return;
-    const ok = window.confirm(
-      `Delete order ${row.so_number} from "${report.batch.filename}"?\n\nThe order is removed from this sheet only. If it has a saved job plan, the plan is kept. This cannot be undone.`,
-    );
-    if (!ok) return;
+  // ---------- Delete with Undo ----------
 
-    setBusyId(row.id);
-    setRowError("");
-    setNotice("");
+  // Put hidden rows back into the table in their original order.
+  function restoreRows(rowsBack) {
+    setReport((prev) =>
+      prev
+        ? {
+            ...prev,
+            total: prev.total + rowsBack.length,
+            rows: [...prev.rows, ...rowsBack].sort(
+              (a, b) => a.position - b.position,
+            ),
+          }
+        : prev,
+    );
+  }
+
+  // Really delete the pending rows on the server.
+  // `quiet` = the user already left this sheet: no messages, no restoring.
+  async function commitPending(quiet = false) {
+    const p = pendingRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingRef.current = null;
+    setUndo(null);
+
+    const ids = p.rows.map((r) => r.id);
     try {
-      const data = await deleteSheetRow(batchId, row.id);
-      setReport((prev) =>
-        prev
-          ? {
-              ...prev,
-              total: prev.total - 1,
-              rows: prev.rows.filter((r) => r.id !== row.id),
-            }
-          : prev,
-      );
-      if (selectedId === row.id) setSelectedId(null);
-      setChecked((prev) => {
-        const next = new Set(prev);
-        next.delete(row.id);
-        return next;
-      });
-      setNotice(
-        data?.kept_plan
-          ? `${row.so_number} deleted. Its saved job plan was kept: find it on the Job plans tab under "Plans of deleted sheets".`
-          : `${row.so_number} deleted from this sheet.`,
-      );
+      const data =
+        ids.length === 1
+          ? await deleteSheetRow(p.batchId, ids[0])
+          : await deleteSheetRows(p.batchId, ids);
+      if (!quiet) {
+        const kept =
+          ids.length === 1
+            ? data?.kept_plan
+              ? 1
+              : 0
+            : (data?.kept_plans ?? 0);
+        setNotice(
+          ids.length === 1
+            ? kept
+              ? `${p.rows[0].so_number} deleted. Its saved job plan was kept: find it on the Job plans tab under "Plans of deleted sheets".`
+              : `${p.rows[0].so_number} deleted from this sheet.`
+            : `${count(ids.length)} orders deleted from this sheet.` +
+                (kept > 0
+                  ? ` ${count(kept)} saved job plan${kept === 1 ? "" : "s"} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`
+                  : ""),
+        );
+      }
       onChanged?.();
     } catch (err) {
-      setRowError(errorMessage(err, "Could not delete the order"));
-    } finally {
-      setBusyId(null);
+      if (!quiet && p.batchId === batchIdRef.current) {
+        restoreRows(p.rows); // the server refused: show the rows again
+        setRowError(errorMessage(err, "Could not delete the order(s)"));
+      }
     }
   }
 
-  // ---------- Delete all the ticked orders ----------
-  async function removeChecked() {
-    if (working || checked.size === 0) return;
-    const ids = [...checked];
+  // Hide the rows now, delete them for real after UNDO_SECONDS.
+  function scheduleDelete(rowsToDelete) {
+    commitPending(); // an earlier pending delete is finished first
+    const gone = new Set(rowsToDelete.map((r) => r.id));
+
+    setReport((prev) =>
+      prev
+        ? {
+            ...prev,
+            total: prev.total - rowsToDelete.length,
+            rows: prev.rows.filter((r) => !gone.has(r.id)),
+          }
+        : prev,
+    );
+    if (gone.has(selectedId)) setSelectedId(null);
+    setChecked((prev) => {
+      const next = new Set(prev);
+      gone.forEach((id) => next.delete(id));
+      return next;
+    });
+    setNotice("");
+    setRowError("");
+
+    pendingRef.current = {
+      batchId,
+      rows: rowsToDelete,
+      timer: setTimeout(() => commitPending(), UNDO_SECONDS * 1000),
+    };
+    setUndo({ rows: rowsToDelete });
+  }
+
+  function handleUndo() {
+    const p = pendingRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingRef.current = null;
+    setUndo(null);
+    restoreRows(p.rows);
+    setNotice(
+      `${count(p.rows.length)} order${p.rows.length === 1 ? "" : "s"} restored.`,
+    );
+  }
+
+  // ---------- Delete one order from this sheet ----------
+  function removeRow(row) {
     const ok = window.confirm(
-      `Delete ${count(ids.length)} selected order${ids.length === 1 ? "" : "s"} from "${report.batch.filename}"?\n\nThe orders are removed from this sheet only. Saved job plans are kept. This cannot be undone.`,
+      `Delete order ${row.so_number} from "${report.batch.filename}"?\n\nThe order is removed from this sheet only. You can undo for ${UNDO_SECONDS} seconds.`,
     );
     if (!ok) return;
+    scheduleDelete([row]);
+  }
 
-    setBulkBusy(true);
-    setRowError("");
-    setNotice("");
-    try {
-      const data = await deleteSheetRows(batchId, ids);
-      const gone = new Set(ids);
-      setReport((prev) =>
-        prev
-          ? {
-              ...prev,
-              total: prev.total - ids.length,
-              rows: prev.rows.filter((r) => !gone.has(r.id)),
-            }
-          : prev,
-      );
-      if (gone.has(selectedId)) setSelectedId(null);
-      setChecked(new Set());
-      const kept = data?.kept_plans ?? 0;
-      setNotice(
-        `${count(ids.length)} order${ids.length === 1 ? "" : "s"} deleted from this sheet.` +
-          (kept > 0
-            ? ` ${count(kept)} saved job plan${kept === 1 ? "" : "s"} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`
-            : ""),
-      );
-      onChanged?.();
-    } catch (err) {
-      setRowError(errorMessage(err, "Could not delete the selected orders"));
-    } finally {
-      setBulkBusy(false);
-    }
+  // ---------- Delete all the ticked orders ----------
+  function removeChecked() {
+    if (checked.size === 0) return;
+    const ok = window.confirm(
+      `Delete ${count(checked.size)} selected order${checked.size === 1 ? "" : "s"} from "${report.batch.filename}"?\n\nThe orders are removed from this sheet only. You can undo for ${UNDO_SECONDS} seconds.`,
+    );
+    if (!ok) return;
+    scheduleDelete(allRows.filter((r) => checked.has(r.id)));
   }
 
   // ---------- Search, then cut out the current page ----------
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const allRows = report?.rows ?? [];
   const rows = report
     ? allRows.filter((r) => words.length === 0 || matches(r, columns, words))
     : [];
@@ -407,6 +464,49 @@ export default function SheetTable({ batchId, onChanged }) {
           {notice}
         </div>
       )}
+      {/* Floating Undo bar: fixed to the screen so it is visible wherever
+          the page is scrolled */}
+      {undo && (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            left: "50%",
+            bottom: 24,
+            transform: "translateX(-50%)",
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            padding: "12px 18px",
+            background: "#222",
+            color: "#fff",
+            borderRadius: 8,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+          }}
+        >
+          <span>
+            {undo.rows.length === 1
+              ? `Order ${undo.rows[0].so_number} deleted.`
+              : `${count(undo.rows.length)} orders deleted.`}
+          </span>
+          <button
+            type="button"
+            onClick={handleUndo}
+            style={{
+              background: "#fff",
+              color: "#222",
+              border: "none",
+              borderRadius: 6,
+              padding: "6px 14px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {loading && <div className="sheet-table-empty">Loading the sheet...</div>}
 
       {report && !loading && (
@@ -420,29 +520,26 @@ export default function SheetTable({ batchId, onChanged }) {
                 checked.size < rows.length && (
                   <button
                     type="button"
-                    className="link-btn"
+                    className="sheet-link-btn"
                     onClick={selectAllRows}
-                    disabled={working}
                   >
                     Select all {count(rows.length)} rows
                   </button>
                 )}
-              <span className="spacer" />
+              <span className="sheet-selbar-spacer" />
               <button
                 type="button"
                 className="secondary"
                 onClick={() => setChecked(new Set())}
-                disabled={working}
               >
                 Clear selection
               </button>
               <button
                 type="button"
-                className="selbar-delete"
+                className="sheet-selbar-delete"
                 onClick={removeChecked}
-                disabled={working}
               >
-                {bulkBusy ? "Deleting..." : "Delete selected"}
+                Delete selected
               </button>
             </div>
           )}
@@ -459,7 +556,7 @@ export default function SheetTable({ batchId, onChanged }) {
                 <thead>
                   <tr>
                     <th className="num">
-                      <label className="rownum">
+                      <label className="sheet-rownum">
                         <input
                           type="checkbox"
                           checked={allPageTicked}
@@ -483,7 +580,7 @@ export default function SheetTable({ batchId, onChanged }) {
                         {c.label}
                       </th>
                     ))}
-                    <th className="actions">Actions</th>
+                    <th className="sheet-actions-col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -517,7 +614,7 @@ export default function SheetTable({ batchId, onChanged }) {
                         <td className="num">
                           {/* stopPropagation: ticking must not also highlight the row */}
                           <label
-                            className="rownum"
+                            className="sheet-rownum"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <input
@@ -567,30 +664,28 @@ export default function SheetTable({ batchId, onChanged }) {
                         })}
                         {/* Edit and Delete. stopPropagation keeps the click
                             from also highlighting the row. */}
-                        <td className="actions">
+                        <td className="sheet-actions-col">
                           <button
                             type="button"
-                            className="secondary row-btn"
+                            className="secondary sheet-row-btn"
                             onClick={(e) => {
                               e.stopPropagation();
                               startEdit(row);
                             }}
-                            disabled={working}
                             aria-label={`Edit order ${row.so_number}`}
                           >
                             Edit
                           </button>
                           <button
                             type="button"
-                            className="secondary row-btn row-btn-danger"
+                            className="secondary sheet-row-btn sheet-row-btn-danger"
                             onClick={(e) => {
                               e.stopPropagation();
                               removeRow(row);
                             }}
-                            disabled={working}
                             aria-label={`Delete order ${row.so_number}`}
                           >
-                            {busyId === row.id ? "Deleting..." : "Delete"}
+                            Delete
                           </button>
                         </td>
                       </tr>
@@ -679,7 +774,9 @@ export default function SheetTable({ batchId, onChanged }) {
                     disabled={saving}
                   />
                   {fieldErrors[c.key] && (
-                    <span className="field-error">{fieldErrors[c.key]}</span>
+                    <span className="sheet-field-error">
+                      {fieldErrors[c.key]}
+                    </span>
                   )}
                 </label>
               ))}
