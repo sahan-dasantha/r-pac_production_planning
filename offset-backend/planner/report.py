@@ -30,6 +30,13 @@ ZERO_MEANS_MISSING = {"noc", "quantity", "value"}
 # the work ticket number: that is the order's identity and cannot change.
 EDITABLE = {c.key: c for c in SHEET_COLUMNS if c.key != IDENTIFIER}
 
+# NEW: these columns are ALWAYS in the table, even when the uploaded sheet had no
+# such heading (they are empty then), so the planner can type the values in.
+ALWAYS_SHOW = {"docket_stage", "fg", "value", "hold_status"}
+
+# NEW: Hold/Unhold may only be empty, Hold or Unhold (the table offers a drop-down).
+HOLD_CHOICES = {"": "", "hold": "Hold", "unhold": "Unhold"}
+
 MAX_BULK_DELETE = 5000  # most orders one "Delete selected" may remove
 CHUNK = 500             # small chunks, safe for SQLite
 
@@ -62,7 +69,38 @@ def make_row(order, position, refs):
     }
     for column in SHEET_COLUMNS:
         row[column.key] = plain(getattr(order, column.key))
+    # NEW: Balance is calculated (Quantity - FG), the same as on the Job plans tab.
+    # Empty when FG is unknown.
+    row["balance"] = None if order.fg is None else order.quantity - order.fg
     return row
+
+
+def table_columns(rows):
+    """
+    NEW: the columns of the table, in display order.
+
+    A column shows when at least one order has data in it, or when it is one of
+    ALWAYS_SHOW (Docket Stage, FG, Value, Hold/Unhold) or Balance. Docket Stage comes after Current Stage, and FG and Balance come
+    after Quantity, as on the Job plans tab. Value and Hold/Unhold go last.
+    """
+    after = {
+        "current_stage": ["docket_stage"],
+        "quantity": ["fg", "balance"],
+    }
+    at_end = ["value", "hold_status"]
+    by_key = {c.key: {"key": c.key, "label": c.label, "kind": c.kind} for c in SHEET_COLUMNS}
+    # Balance is not stored: it is calculated, so it cannot be edited.
+    by_key["balance"] = {"key": "balance", "label": "Balance", "kind": "int", "readonly": True}
+
+    keys = []
+    for c in SHEET_COLUMNS:
+        if c.key in ALWAYS_SHOW:
+            continue  # placed below, next to its neighbours
+        if has_data(c.key, rows):
+            keys.append(c.key)
+        keys += after.get(c.key, [])
+    keys += at_end
+    return [by_key[k] for k in keys]
 
 
 def remove_from_sheet(entry, batch_id):
@@ -106,12 +144,7 @@ class BatchReportView(APIView):
             for entry in batch.entries.select_related("order").order_by("position")
         ]
 
-        # Only the columns that have data, in the order of the Planning Report.
-        columns = [
-            {"key": c.key, "label": c.label, "kind": c.kind}
-            for c in SHEET_COLUMNS
-            if has_data(c.key, rows)
-        ]
+        columns = table_columns(rows)
         columns.append({"key": "status", "label": "Plan status", "kind": "status"})
 
         return Response({
@@ -163,6 +196,13 @@ class SheetRowView(APIView):
                 errors[key] = f"{column.label} {problem}"
             else:
                 clean[key] = value
+        # NEW: Hold/Unhold is only "", Hold or Unhold (any capitals).
+        if "hold_status" in clean:
+            hold = HOLD_CHOICES.get(clean["hold_status"].strip().casefold())
+            if hold is None:
+                errors["hold_status"] = "Hold/Unhold must be empty, Hold or Unhold"
+            else:
+                clean["hold_status"] = hold
         if errors:
             return Response(
                 {"detail": "Some values are not valid.", "errors": errors}, status=400

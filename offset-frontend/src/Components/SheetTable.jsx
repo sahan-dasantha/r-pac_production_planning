@@ -215,8 +215,9 @@ export default function SheetTable({ batchId, onChanged }) {
 
   // The columns the edit form offers. The status is set by planning, and the
   // work ticket number is the order's identity, so neither can be edited here.
+  // Calculated columns (Balance) are marked readonly by the server.
   const editable = columns.filter(
-    (c) => c.kind !== "status" && c.key !== "so_number",
+    (c) => c.kind !== "status" && c.key !== "so_number" && !c.readonly,
   );
 
   // ---------- Edit one order ----------
@@ -756,23 +757,49 @@ export default function SheetTable({ batchId, onChanged }) {
               {editable.map((c, i) => (
                 <label key={c.key} className="sheet-field">
                   <span>{c.label}</span>
-                  <input
-                    type={inputType(c.kind)}
-                    step={
-                      c.kind === "money2" ||
-                      c.kind === "money6" ||
-                      c.kind === "percent"
-                        ? "any"
-                        : undefined
-                    }
-                    min={isNumber(c.kind) ? "0" : undefined}
-                    value={draft[c.key] ?? ""}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, [c.key]: e.target.value }))
-                    }
-                    autoFocus={i === 0}
-                    disabled={saving}
-                  />
+                  {c.key === "hold_status" ? (
+                    // Hold/Unhold is a drop-down, so it cannot be mistyped.
+                    <select
+                      value={draft[c.key] ?? ""}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          [c.key]: e.target.value,
+                        }))
+                      }
+                      disabled={saving}
+                    >
+                      <option value=""></option>
+                      <option value="Hold">Hold</option>
+                      <option value="Unhold">Unhold</option>
+                      {/* an older value that is neither: keep it selectable */}
+                      {draft[c.key] &&
+                        !["Hold", "Unhold"].includes(draft[c.key]) && (
+                          <option value={draft[c.key]}>{draft[c.key]}</option>
+                        )}
+                    </select>
+                  ) : (
+                    <input
+                      type={inputType(c.kind)}
+                      step={
+                        c.kind === "money2" ||
+                        c.kind === "money6" ||
+                        c.kind === "percent"
+                          ? "any"
+                          : undefined
+                      }
+                      min={isNumber(c.kind) ? "0" : undefined}
+                      value={draft[c.key] ?? ""}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          [c.key]: e.target.value,
+                        }))
+                      }
+                      autoFocus={i === 0}
+                      disabled={saving}
+                    />
+                  )}
                   {fieldErrors[c.key] && (
                     <span className="sheet-field-error">
                       {fieldErrors[c.key]}
