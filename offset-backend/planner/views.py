@@ -77,7 +77,7 @@ def edit_snapshot(job):
     o = job.sales_order
     values = {
         "so_number": o.so_number, "order_type": o.order_type, "customer": o.customer,
-        "order_place_date": o.order_place_date, "noc": o.noc, "value": o.value,
+        "order_place_date": o.work_ticket_date, "noc": o.noc, "value": o.value,
         "current_stage": o.current_stage, "docket_stage": o.docket_stage,
         "hold_status": o.hold_status, "fg": o.fg,
         "reference_name": job.reference_name, "quantity": job.quantity,

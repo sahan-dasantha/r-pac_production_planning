@@ -457,7 +457,7 @@ COLUMNS = [
     ("noc", "NOC", 10, "#,##0"),
     ("reference", "References", 46, None),
     ("customer", "Customer", 30, None),
-    ("order_place_date", "Order place date", 14, "DD/MM/YYYY"),
+    ("order_place_date", "Order place date", 16, "DD/MM/YYYY"),
     ("value", "Value", 14, "#,##0.00"),
     ("impressions", "Impression", 14, "#,##0"),
     ("total_impressions", "Total Impression", 18, "#,##0"),
@@ -480,7 +480,8 @@ GETTERS = {
     "noc": lambda j: j.sales_order.noc,
     "reference": lambda j: j.reference_name,
     "customer": lambda j: j.sales_order.customer,
-    "order_place_date": lambda j: j.sales_order.order_place_date,
+    # The order place date is the sheet's Work Ticket Date.
+    "order_place_date": lambda j: j.sales_order.work_ticket_date,
     "value": lambda j: float(j.sales_order.value),
     "ups": lambda j: j.ups,
     "colours": lambda j: j.colours,
