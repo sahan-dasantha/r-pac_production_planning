@@ -54,7 +54,7 @@ export default function AppHeader({ department }) {
         <div className="menu-wrap" ref={menuRef}>
           {department && (
             <Link className="switch-dept" to="/departments">
-              All departments
+              All Departments
             </Link>
           )}
           <span className="who">{user.username}</span>

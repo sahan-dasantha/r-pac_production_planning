@@ -48,7 +48,7 @@
 
 .dept-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
 
@@ -146,8 +146,17 @@
   background: var(--gold-hover);
 }
 
+@media (max-width: 900px) {
+  .dept-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 700px) {
   .dept-page h2 {
     font-size: 24px;
+  }
+  .dept-grid {
+    grid-template-columns: 1fr;
   }
 }
