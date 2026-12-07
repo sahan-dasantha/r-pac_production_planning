@@ -103,10 +103,12 @@ const count = (n) => n.toLocaleString("en-US");
  *
  * Props:
  *   batchId   - the sheet to show (an upload batch id). Nothing is shown for null.
+ *   refreshKey - optional. Change it to load the table again (after an upload).
+ *                The table then jumps to its last page, where new rows are added.
  *   onChanged - optional. Called after orders were edited or deleted, so the
  *               page can refresh its sheet list (planned / pending counts).
  */
-export default function SheetTable({ batchId, onChanged }) {
+export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
   const [report, setReport] = useState(null); // { batch, total, columns, rows }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -141,7 +143,8 @@ export default function SheetTable({ batchId, onChanged }) {
     setLoading(true);
     setError("");
     setSearch("");
-    setPage(1);
+    // After an upload (refreshKey > 0) show the LAST page: the new rows are at the bottom.
+    setPage(refreshKey > 0 ? Number.MAX_SAFE_INTEGER : 1);
     setSelectedId(null); // a different sheet starts with nothing highlighted
     setChecked(new Set()); // ... and nothing ticked
     setNotice("");
@@ -166,7 +169,7 @@ export default function SheetTable({ batchId, onChanged }) {
     return () => {
       cancelled = true;
     };
-  }, [batchId]);
+  }, [batchId, refreshKey]);
 
   // The Escape key closes the edit form
   useEffect(() => {
@@ -328,8 +331,8 @@ export default function SheetTable({ batchId, onChanged }) {
           ids.length === 1
             ? kept
               ? `${p.rows[0].so_number} deleted. Its saved job plan was kept: find it on the Job plans tab under "Plans of deleted sheets".`
-              : `${p.rows[0].so_number} deleted from this sheet.`
-            : `${count(ids.length)} orders deleted from this sheet.` +
+              : `${p.rows[0].so_number} deleted from the table.`
+            : `${count(ids.length)} orders deleted from the table.` +
                 (kept > 0
                   ? ` ${count(kept)} saved job plan${kept === 1 ? "" : "s"} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`
                   : ""),
@@ -390,7 +393,7 @@ export default function SheetTable({ batchId, onChanged }) {
   // ---------- Delete one order from this sheet ----------
   function removeRow(row) {
     const ok = window.confirm(
-      `Delete order ${row.so_number} from "${report.batch.filename}"?\n\nThe order is removed from this sheet only. You can undo for ${UNDO_SECONDS} seconds.`,
+      `Delete order ${row.so_number} from "${report.batch.filename}"?\n\nThe order is removed from the table. You can undo for ${UNDO_SECONDS} seconds.`,
     );
     if (!ok) return;
     scheduleDelete([row]);
@@ -400,7 +403,7 @@ export default function SheetTable({ batchId, onChanged }) {
   function removeChecked() {
     if (checked.size === 0) return;
     const ok = window.confirm(
-      `Delete ${count(checked.size)} selected order${checked.size === 1 ? "" : "s"} from "${report.batch.filename}"?\n\nThe orders are removed from this sheet only. You can undo for ${UNDO_SECONDS} seconds.`,
+      `Delete ${count(checked.size)} selected order${checked.size === 1 ? "" : "s"} from "${report.batch.filename}"?\n\nThe orders are removed from the table. You can undo for ${UNDO_SECONDS} seconds.`,
     );
     if (!ok) return;
     scheduleDelete(allRows.filter((r) => checked.has(r.id)));

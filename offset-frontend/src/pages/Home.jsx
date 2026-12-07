@@ -17,26 +17,6 @@ const shortList = (items, max = 5) =>
     ? items.join(", ")
     : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
 
-// The table of a sheet that was removed from the list stays on the Home tab.
-// Its id is remembered here, so it also stays after the page is reloaded.
-const KEPT_KEY = "planner.homeTableBatch";
-function getKept() {
-  try {
-    const v = localStorage.getItem(KEPT_KEY);
-    return v ? Number(v) : null;
-  } catch {
-    return null;
-  }
-}
-function saveKept(id) {
-  try {
-    if (id === null) localStorage.removeItem(KEPT_KEY);
-    else localStorage.setItem(KEPT_KEY, String(id));
-  } catch {
-    // ignore
-  }
-}
-
 // Today's date, e.g. "Thursday, 26 November 2026" (read from the computer's clock).
 const todayText = () =>
   new Date().toLocaleDateString("en-GB", {
@@ -68,8 +48,8 @@ export default function Home() {
   // ---------- Data ----------
   const [batches, setBatches] = useState([]);
   const [batchId, setBatchId] = useState(null);
-  // A sheet that was removed from the list but whose table is still shown.
-  const [keptId, setKeptId] = useState(getKept);
+  // Changes after every upload, so the table below loads again.
+  const [tableVersion, setTableVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -203,9 +183,9 @@ export default function Home() {
     if (lastBatchId !== null) {
       setBatchId(lastBatchId);
       saveSelectedBatch(lastBatchId);
-      setKeptId(null); // the new sheet's table replaces the kept one
-      saveKept(null);
     }
+    // The table shows ALL sheets: load it again, the new rows are at the bottom.
+    if (lastBatchId !== null) setTableVersion((v) => v + 1);
 
     if (files.length > 1) {
       notes.unshift(`${notes.length} of ${files.length} sheets uploaded.`);
@@ -224,11 +204,7 @@ export default function Home() {
         : Number(value);
     if (id === batchId) return;
     setBatchId(id);
-    if (id !== null) {
-      saveSelectedBatch(id); // "Plan orders" follows this choice
-      setKeptId(null); // the chosen sheet's table replaces the kept one
-      saveKept(null);
-    }
+    if (id !== null) saveSelectedBatch(id); // "Plan orders" follows this choice
     setUploadNote("");
     setUploadError("");
     setProblems(null);
@@ -254,9 +230,6 @@ export default function Home() {
     setUploadNote("");
     try {
       await deleteBatch(batchId);
-      // The sheet leaves the dropdown, but its table stays on the page.
-      setKeptId(batchId);
-      saveKept(batchId);
       const list = await listBatches();
       setBatches(list);
       if (list.length > 0) {
@@ -266,7 +239,7 @@ export default function Home() {
         setBatchId(null);
       }
       setUploadNote(
-        "Sheet removed from the Planning batch list. Its table below is kept.",
+        "Sheet removed from the Planning batch list. Its rows stay in the table below.",
       );
     } catch (err) {
       setUploadError(errorMessage(err, "Could not remove the sheet"));
@@ -296,8 +269,6 @@ export default function Home() {
   }
 
   const current = batches.find((b) => b.id === batchId) ?? null;
-  // The table shows the kept sheet when there is one, otherwise the chosen sheet.
-  const tableBatchId = keptId ?? batchId;
 
   return (
     <div className="home">
@@ -342,22 +313,18 @@ export default function Home() {
       ) : (
         !loading && (
           <div className="detail-placeholder">
-            {keptId !== null
-              ? "No sheet in the list. Choose an Excel file above to plan more orders."
-              : "No sheet yet. Choose an Excel file above to begin."}
+            No sheet in the list. Choose an Excel file above to begin.
           </div>
         )
       )}
 
-      {keptId !== null && (
-        <p className="hint" style={{ margin: "0 0 8px" }}>
-          This table belongs to a sheet that was removed from the Planning batch
-          list. It stays here until you choose or upload another sheet.
-        </p>
-      )}
-
-      {/* The sheet itself, as a table (with Edit / Delete on each row) */}
-      <SheetTable batchId={tableBatchId} onChanged={handleRowsChanged} />
+      {/* ALL the uploaded sheets as one table: every new upload is added at
+          the bottom. Rows stay when a sheet is removed from the dropdown. */}
+      <SheetTable
+        batchId="all"
+        refreshKey={tableVersion}
+        onChanged={handleRowsChanged}
+      />
     </div>
   );
 }
