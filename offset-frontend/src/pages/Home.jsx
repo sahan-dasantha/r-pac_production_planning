@@ -17,6 +17,26 @@ const shortList = (items, max = 5) =>
     ? items.join(", ")
     : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
 
+// The table of a sheet that was removed from the list stays on the Home tab.
+// Its id is remembered here, so it also stays after the page is reloaded.
+const KEPT_KEY = "planner.homeTableBatch";
+function getKept() {
+  try {
+    const v = localStorage.getItem(KEPT_KEY);
+    return v ? Number(v) : null;
+  } catch {
+    return null;
+  }
+}
+function saveKept(id) {
+  try {
+    if (id === null) localStorage.removeItem(KEPT_KEY);
+    else localStorage.setItem(KEPT_KEY, String(id));
+  } catch {
+    // ignore
+  }
+}
+
 // Today's date, e.g. "Thursday, 26 November 2026" (read from the computer's clock).
 const todayText = () =>
   new Date().toLocaleDateString("en-GB", {
@@ -27,9 +47,13 @@ const todayText = () =>
   });
 
 /**
- * The Home tab: upload Excel sheets, choose which sheet to work on, delete a
- * sheet. The planning itself happens on the "Plan orders" tab, which opens on
- * the sheet chosen here (the choice is remembered by utils/selectedBatch).
+ * The Home tab: upload Excel sheets, choose which sheet to work on, remove a
+ * sheet from the list. The planning itself happens on the "Plan orders" tab,
+ * which opens on the sheet chosen here (the choice is remembered by
+ * utils/selectedBatch).
+ *
+ * Removing a sheet only hides it from the Planning batch list: the sheet, its
+ * orders and every edit stay in the database.
  */
 export default function Home() {
   const navigate = useNavigate(); // moves to another tab
@@ -44,6 +68,8 @@ export default function Home() {
   // ---------- Data ----------
   const [batches, setBatches] = useState([]);
   const [batchId, setBatchId] = useState(null);
+  // A sheet that was removed from the list but whose table is still shown.
+  const [keptId, setKeptId] = useState(getKept);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -177,6 +203,8 @@ export default function Home() {
     if (lastBatchId !== null) {
       setBatchId(lastBatchId);
       saveSelectedBatch(lastBatchId);
+      setKeptId(null); // the new sheet's table replaces the kept one
+      saveKept(null);
     }
 
     if (files.length > 1) {
@@ -196,13 +224,19 @@ export default function Home() {
         : Number(value);
     if (id === batchId) return;
     setBatchId(id);
-    if (id !== null) saveSelectedBatch(id); // "Plan orders" follows this choice
+    if (id !== null) {
+      saveSelectedBatch(id); // "Plan orders" follows this choice
+      setKeptId(null); // the chosen sheet's table replaces the kept one
+      saveKept(null);
+    }
     setUploadNote("");
     setUploadError("");
     setProblems(null);
   }
 
-  // ---------- Delete the selected Excel sheet (batch) ----------
+  // ---------- Remove the selected Excel sheet (batch) from the list ----------
+  // Nothing is deleted: the server only hides the sheet. Its orders, the edits
+  // made in the table and all saved job plans stay in the database.
   async function handleDeleteBatch() {
     if (batchId === null || deletingBatch) return;
 
@@ -210,7 +244,7 @@ export default function Home() {
     const label = current?.filename ?? current?.name ?? "this sheet";
 
     const ok = window.confirm(
-      `Delete "${label}"? The sheet and its unplanned orders will be deleted. Saved job plans are kept. This cannot be undone.`,
+      `Remove "${label}" from the Planning batch list? The table below, its orders and your edits are kept. Only the dropdown entry is removed.`,
     );
     if (!ok) return;
 
@@ -219,8 +253,10 @@ export default function Home() {
     setProblems(null);
     setUploadNote("");
     try {
-      const res = await deleteBatch(batchId);
-      const kept = res?.data?.kept_plans ?? 0;
+      await deleteBatch(batchId);
+      // The sheet leaves the dropdown, but its table stays on the page.
+      setKeptId(batchId);
+      saveKept(batchId);
       const list = await listBatches();
       setBatches(list);
       if (list.length > 0) {
@@ -229,13 +265,11 @@ export default function Home() {
       } else {
         setBatchId(null);
       }
-      if (kept > 0) {
-        setUploadNote(
-          `Sheet deleted. ${plural(kept, "saved job plan")} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`,
-        );
-      }
+      setUploadNote(
+        "Sheet removed from the Planning batch list. Its table below is kept.",
+      );
     } catch (err) {
-      setUploadError(errorMessage(err, "Could not delete the sheet"));
+      setUploadError(errorMessage(err, "Could not remove the sheet"));
     } finally {
       setDeletingBatch(false);
     }
@@ -262,6 +296,8 @@ export default function Home() {
   }
 
   const current = batches.find((b) => b.id === batchId) ?? null;
+  // The table shows the kept sheet when there is one, otherwise the chosen sheet.
+  const tableBatchId = keptId ?? batchId;
 
   return (
     <div className="home">
@@ -306,13 +342,22 @@ export default function Home() {
       ) : (
         !loading && (
           <div className="detail-placeholder">
-            No sheet yet. Choose an Excel file above to begin.
+            {keptId !== null
+              ? "No sheet in the list. Choose an Excel file above to plan more orders."
+              : "No sheet yet. Choose an Excel file above to begin."}
           </div>
         )
       )}
 
-      {/* The uploaded sheet itself, as a table (with Edit / Delete on each row) */}
-      <SheetTable batchId={batchId} onChanged={handleRowsChanged} />
+      {keptId !== null && (
+        <p className="hint" style={{ margin: "0 0 8px" }}>
+          This table belongs to a sheet that was removed from the Planning batch
+          list. It stays here until you choose or upload another sheet.
+        </p>
+      )}
+
+      {/* The sheet itself, as a table (with Edit / Delete on each row) */}
+      <SheetTable batchId={tableBatchId} onChanged={handleRowsChanged} />
     </div>
   );
 }
