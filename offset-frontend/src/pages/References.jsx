@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
-import { searchReferences, deleteReference } from "../api/references";
+import { deleteReference, searchReferences } from "../api/references";
+import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import ReferenceModal from "../Components/ReferenceModal";
+import { errorMessage } from "../utils/errors";
+import "./References.css"; // styles that belong to this page only
 
+/**
+ * The References tab: the list of references (UPs, colours, sides) that the
+ * planner uses for every order. Search, add, edit and delete.
+ * The shared look (table, toolbar, pager, popup) comes from Dashboard.css
+ * and theme.css; the extra touches for this table are in References.css.
+ */
 export default function References() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -14,12 +23,19 @@ export default function References() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null); // null = closed, {} = new
-  const [deletingId, setDeletingId] = useState(null); // id of row being deleted
-  const [reload, setReload] = useState(0);
+  const [reload, setReload] = useState(0); // change it to fetch the list again
 
+  // ---------- Delete (a confirmation popup instead of the browser's confirm) ----------
+  const [deleting, setDeleting] = useState(null); // the reference in the popup
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [flash, setFlash] = useState(""); // green "Deleted ..." message
+
+  // ---------- Load the list when the search text, page or reload changes ----------
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false; // ignore a late answer if the user already moved on
     setLoading(true);
+    // Wait a moment while the user is still typing in the search box.
     const timer = setTimeout(async () => {
       try {
         const d = await searchReferences(query.trim(), page);
@@ -39,28 +55,35 @@ export default function References() {
     };
   }, [query, page, reload]);
 
-  async function handleDelete(r) {
-    const ok = window.confirm(
-      `Delete reference "${r.name}"? This cannot be undone.`,
-    );
-    if (!ok) return;
+  // Hide the green message after 4 seconds.
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(""), 4000);
+    return () => clearTimeout(timer);
+  }, [flash]);
 
-    setDeletingId(r.id);
+  // ---------- The user confirmed the delete ----------
+  async function confirmDelete() {
+    setDeleteBusy(true);
+    setDeleteError("");
     try {
-      await deleteReference(r.id);
-      setError("");
-
-      // If that was the last row on this page, go back one page
-      if (data.results.length === 1 && page > 1) {
-        setPage(page - 1);
-      } else {
-        setReload((n) => n + 1);
+      await deleteReference(deleting.id);
+    } catch (err) {
+      // 404 = someone else already deleted it: the goal is reached anyway.
+      // 409 = saved job plans still use it: the server's message says how many.
+      if (err.response?.status !== 404) {
+        setDeleteError(errorMessage(err, "Could not delete the reference"));
+        setDeleteBusy(false);
+        return; // keep the popup open so the user can read the message
       }
-    } catch {
-      setError("Could not delete reference");
-    } finally {
-      setDeletingId(null);
     }
+    setDeleteBusy(false);
+    setFlash(`Deleted "${deleting.name}".`);
+    setDeleting(null);
+
+    // If that was the last row on this page, go back one page.
+    if (data.results.length === 1 && page > 1) setPage(page - 1);
+    else setReload((n) => n + 1);
   }
 
   return (
@@ -79,8 +102,14 @@ export default function References() {
       </div>
 
       {error && <div className="error">{error}</div>}
+      {flash && (
+        <div className="flash" role="status">
+          {flash}
+        </div>
+      )}
 
-      <table>
+      {/* references-table: the extra styles for this table are in References.css */}
+      <table className="references-table">
         <thead>
           <tr>
             <th>Reference</th>
@@ -105,13 +134,15 @@ export default function References() {
               <td>
                 <button className="secondary" onClick={() => setEditing(r)}>
                   Edit
-                </button>{" "}
+                </button>
                 <button
-                  className="secondary danger"
-                  onClick={() => handleDelete(r)}
-                  disabled={deletingId === r.id}
+                  className="secondary delete-btn"
+                  onClick={() => {
+                    setDeleteError("");
+                    setDeleting(r);
+                  }}
                 >
-                  {deletingId === r.id ? "Deleting..." : "Delete"}
+                  Delete
                 </button>
               </td>
             </tr>
@@ -146,6 +177,7 @@ export default function References() {
         </button>
       </div>
 
+      {/* Add / edit popup */}
       {editing && (
         <ReferenceModal
           reference={editing}
@@ -155,6 +187,23 @@ export default function References() {
             setReload((n) => n + 1);
           }}
         />
+      )}
+
+      {/* Delete confirmation popup */}
+      {deleting && (
+        <ConfirmDeleteDialog
+          title="Delete this reference?"
+          note="A reference that saved job plans use cannot be deleted. Orders that use a deleted reference will ask you to add it again."
+          busy={deleteBusy}
+          error={deleteError}
+          onCancel={() => setDeleting(null)}
+          onConfirm={confirmDelete}
+        >
+          <span className="saved-ref">{deleting.name}</span>
+          <br />
+          UPs {deleting.ups} · Colours {deleting.colours} · Sides{" "}
+          {deleting.sides}
+        </ConfirmDeleteDialog>
       )}
     </>
   );
