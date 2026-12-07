@@ -11,11 +11,13 @@ import "./Dashboard.css";
 import "./Departments.css";
 
 /**
- * The page the user lands on right after logging in: one card per department.
- * Departments that are not set up yet open a "Coming soon" page.
+ * The first page of the planner: one card per department. No login is needed
+ * to see it. A ready department sends the user to its login page (or straight
+ * in when already signed in). Departments that are not set up yet open a
+ * "Coming soon" page.
  */
 export default function DepartmentSelect() {
-  const { user } = useAuth();
+  const { user } = useAuth(); // null when nobody is signed in
   const last = getLastDepartment(); // the department this computer opened last
 
   return (
@@ -25,8 +27,14 @@ export default function DepartmentSelect() {
       <main className="dept-page">
         <h2>Choose your department</h2>
         <p className="dept-sub">
-          Signed in as <strong>{user.username}</strong>. Pick the department you
-          want to work in.
+          {user ? (
+            <>
+              Signed in as <strong>{user.username}</strong>. Pick the department
+              you want to work in.
+            </>
+          ) : (
+            "Pick the department you want to work in."
+          )}
         </p>
 
         <div className="dept-grid">

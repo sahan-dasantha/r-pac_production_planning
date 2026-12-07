@@ -236,3 +236,31 @@
     font-size: 22px;
   }
 }
+
+/* Department name on the login card */
+.login-dept {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 12px;
+  border: 1px solid var(--gold, #d4a72c);
+  border-radius: 999px;
+  color: var(--gold, #d4a72c);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Link back to the department list */
+.login-back {
+  display: block;
+  margin-top: 24px;
+  text-align: center;
+  color: var(--gold-tint, #eaddb4);
+  font-size: 14px;
+  text-decoration: none;
+  opacity: 0.8;
+}
+.login-back:hover {
+  opacity: 1;
+  text-decoration: underline;
+}

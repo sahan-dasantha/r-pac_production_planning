@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { departmentPath, getDepartment } from "../Config/Departments";
 import "./Login.css";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { slug } = useParams(); // e.g. "offset" from /login/offset
+  const department = getDepartment(slug);
+  const { user, login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -12,13 +15,22 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Not a department that has pages: back to the list.
+  if (!department || !department.ready) {
+    return <Navigate to="/departments" replace />;
+  }
+  // Already signed in: go straight into the department.
+  if (user) {
+    return <Navigate to={departmentPath(department)} replace />;
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
       await login(username, password);
-      navigate("/", { replace: true });
+      navigate(departmentPath(department), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -35,8 +47,10 @@ export default function Login() {
       <div className="login-card">
         <div className="brand-header">
           <h1>Production Planning Department</h1>
+          {/* The department this login opens */}
+          <span className="login-dept">{department.name}</span>
         </div>
-        
+
         <p className="subtitle">Enter your planner account details.</p>
 
         <form className="login-form" onSubmit={handleSubmit}>
@@ -85,6 +99,10 @@ export default function Login() {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+
+        <Link className="login-back" to="/departments">
+          ← All Departments
+        </Link>
       </div>
     </div>
   );
