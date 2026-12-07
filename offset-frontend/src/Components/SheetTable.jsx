@@ -191,6 +191,11 @@ export default function SheetTable({ batchId, onChanged }) {
 
   const allRows = report?.rows ?? [];
 
+  // The "No." column counts the rows that are in the table now: 1, 2, 3 ...
+  // So after a delete (or an undo) the numbers are always in order, with no gaps.
+  // A search keeps each row's number from the whole sheet.
+  const rowNumber = new Map(allRows.map((r, i) => [r.id, i + 1]));
+
   // Click (or Enter / Space) on a row. Clicking the same row again clears it.
   const toggleRow = (id) => setSelectedId((prev) => (prev === id ? null : id));
 
@@ -624,7 +629,7 @@ export default function SheetTable({ batchId, onChanged }) {
                               onChange={() => toggleChecked(row.id)}
                               aria-label={`Select order ${row.so_number}`}
                             />
-                            <span>{row.position}</span>
+                            <span>{rowNumber.get(row.id)}</span>
                           </label>
                         </td>
                         {columns.map((c) => {
@@ -750,7 +755,7 @@ export default function SheetTable({ batchId, onChanged }) {
           >
             <h3>Edit order {editRow.so_number}</h3>
             <p className="sheet-modal-sub">
-              {report.batch.filename} · row {editRow.position}
+              {report.batch.filename} · row {rowNumber.get(editRow.id)}
             </p>
 
             <div className="sheet-modal-grid">
