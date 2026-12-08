@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  addSheetRow,
   deleteSheetRow,
   deleteSheetRows,
   getBatchReport,
@@ -31,6 +32,12 @@ const HIDDEN_COLUMNS = new Set([
   "released_to_planning", // Work Ticket Released to Planning
   "received_by_planning", // Work Ticket Received by Planning
 ]);
+
+// "+ Add new work ticket": the form never asks for these columns (the server
+// fills the Department in), and always asks for FG Description, which the table
+// itself hides, because an order cannot be planned without it.
+const ADD_SKIP = new Set(["department"]);
+const ADD_REQUIRED = new Set(["so_number", "reference_name", "quantity"]);
 
 const STATUS_LABEL = {
   pending: "Pending",
@@ -128,6 +135,13 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // ---------- Add a new work ticket (a new row) ----------
+  const [addOpen, setAddOpen] = useState(false);
+  const [addDraft, setAddDraft] = useState({}); // what is typed in the form
+  const [addErrors, setAddErrors] = useState({}); // {column key: message}
+  const [addFormError, setAddFormError] = useState("");
+  const [addSaving, setAddSaving] = useState(false);
+
   // ---------- Undo the last delete ----------
   // The rows are hidden at once, but the server delete only runs after
   // UNDO_SECONDS. Undo cancels it. { rows: [...] } or null
@@ -180,6 +194,16 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editRow, saving]);
+
+  // The Escape key closes the "add new work ticket" form
+  useEffect(() => {
+    if (!addOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape" && !addSaving) setAddOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addOpen, addSaving]);
 
   // If the planner switches sheet or leaves the page while an Undo is still
   // waiting, finish that delete now (quietly) so it is not lost.
@@ -285,6 +309,66 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  // ---------- Add one new work ticket ----------
+  // Only on the table of ALL sheets (the Home tab). The server lists every
+  // column of the Planning Report in report.all_columns.
+  const canAdd = batchId === "all" && Boolean(report?.all_columns);
+  const addColumns = (report?.all_columns ?? []).filter(
+    (c) =>
+      !ADD_SKIP.has(c.key) &&
+      (!HIDDEN_COLUMNS.has(c.key) || c.key === "reference_name"),
+  );
+
+  function openAdd() {
+    const values = {};
+    addColumns.forEach((c) => {
+      values[c.key] = "";
+    });
+    setAddDraft(values);
+    setAddErrors({});
+    setAddFormError("");
+    setNotice("");
+    setRowError("");
+    setAddOpen(true);
+  }
+
+  async function saveAdd(e) {
+    e.preventDefault();
+    if (addSaving) return;
+    setAddSaving(true);
+    setAddErrors({});
+    setAddFormError("");
+    try {
+      const data = await addSheetRow(addDraft);
+      // Load the table again (a column with no data before may have to appear).
+      try {
+        setReport(await getBatchReport(batchId));
+      } catch {
+        setReport((prev) =>
+          prev
+            ? { ...prev, total: prev.total + 1, rows: [...prev.rows, data.row] }
+            : prev,
+        );
+      }
+      setAddOpen(false);
+      setSearch("");
+      setPage(Number.MAX_SAFE_INTEGER); // the last page: the new row is at the bottom
+      setSelectedId(data.row.id); // highlight it
+      setNotice(
+        `Work ticket ${data.row.so_number} added at the bottom of the table. It is also in the Sales orders of the Job Plans tab.`,
+      );
+      onChanged?.();
+    } catch (err) {
+      const body = err.response?.data;
+      if (body?.errors) setAddErrors(body.errors);
+      setAddFormError(
+        body?.detail ?? errorMessage(err, "Could not add the work ticket"),
+      );
+    } finally {
+      setAddSaving(false);
     }
   }
 
@@ -434,31 +518,56 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
 
   return (
     <section className="sheet-table-card" aria-label="Uploaded sheet">
-      <div className="sheet-table-head">
-        <div>
-          <h2>Sheet contents</h2>
+      <div className="sheet-table-head" style={{ display: "block" }}>
+        {/* 1. The title, with the search box right next to it */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 16,
+            flexWrap: "wrap",
+          }}
+        >
+          <h2 style={{ margin: 0 }}>Sheet contents</h2>
           {report && (
+            <input
+              type="search"
+              placeholder="Search the sheet..."
+              aria-label="Search the sheet"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+                // Ticked rows could be hidden by the new search: start again,
+                // so "Delete selected" never removes rows you cannot see.
+                setChecked(new Set());
+              }}
+            />
+          )}
+        </div>
+
+        {/* 2. The sheet name and counts on the left, the "add" button on the right */}
+        {report && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              flexWrap: "wrap",
+            }}
+          >
             <p className="sheet-table-sub">
               {report.batch.filename} · {count(report.total)} orders ·{" "}
               {columns.length - 1} columns
             </p>
-          )}
-        </div>
-        {report && (
-          <input
-            type="search"
-            placeholder="Search the sheet..."
-            aria-label="Search the sheet"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-              // Ticked rows could be hidden by the new search: start again,
-              // so "Delete selected" never removes rows you cannot see.
-              setChecked(new Set());
-            }}
-          />
+            {canAdd && (
+              <button type="button" onClick={openAdd}>
+                + Add New Work Ticket
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -834,6 +943,103 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
               </button>
               <button type="submit" disabled={saving}>
                 {saving ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* The "Add new work ticket" form (a dialog over the page) */}
+      {addOpen && (
+        <div
+          className="sheet-modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !addSaving) setAddOpen(false);
+          }}
+        >
+          <form
+            className="sheet-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add new work ticket"
+            onSubmit={saveAdd}
+          >
+            <h3>Add new work ticket</h3>
+            <p className="sheet-modal-sub">
+              The new row is added at the bottom of the table and to the Sales
+              orders of the Job Plans tab. Fields marked * are needed.
+            </p>
+
+            <div className="sheet-modal-grid">
+              {addColumns.map((c, i) => (
+                <label key={c.key} className="sheet-field">
+                  <span>
+                    {c.label}
+                    {ADD_REQUIRED.has(c.key) ? " *" : ""}
+                  </span>
+                  {c.key === "hold_status" ? (
+                    <select
+                      value={addDraft[c.key] ?? ""}
+                      onChange={(e) =>
+                        setAddDraft((prev) => ({
+                          ...prev,
+                          [c.key]: e.target.value,
+                        }))
+                      }
+                      disabled={addSaving}
+                    >
+                      <option value=""></option>
+                      <option value="Hold">Hold</option>
+                      <option value="Unhold">Unhold</option>
+                    </select>
+                  ) : (
+                    <input
+                      type={inputType(c.kind)}
+                      step={
+                        c.kind === "money2" ||
+                        c.kind === "money6" ||
+                        c.kind === "percent"
+                          ? "any"
+                          : undefined
+                      }
+                      min={isNumber(c.kind) ? "0" : undefined}
+                      value={addDraft[c.key] ?? ""}
+                      onChange={(e) =>
+                        setAddDraft((prev) => ({
+                          ...prev,
+                          [c.key]: e.target.value,
+                        }))
+                      }
+                      autoFocus={i === 0}
+                      disabled={addSaving}
+                    />
+                  )}
+                  {addErrors[c.key] && (
+                    <span className="sheet-field-error">
+                      {addErrors[c.key]}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+
+            {addFormError && (
+              <div className="error" role="alert">
+                {addFormError}
+              </div>
+            )}
+
+            <div className="sheet-modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setAddOpen(false)}
+                disabled={addSaving}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={addSaving}>
+                {addSaving ? "Adding..." : "Add work ticket"}
               </button>
             </div>
           </form>

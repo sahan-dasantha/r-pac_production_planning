@@ -243,9 +243,13 @@ export default function Home() {
         // The rows are gone: load the table again.
         setTableVersion((v) => v + 1);
         const rows = res?.deleted_rows ?? 0;
+        const shared = res?.shared_rows ?? 0;
         const kept = res?.kept_plans ?? 0;
         setUploadNote(
           `Sheet and its ${plural(rows, "table row")} deleted.` +
+            (shared > 0
+              ? ` ${plural(shared, "row")} stayed because ${shared === 1 ? "it is" : "they are"} also in another uploaded sheet.`
+              : "") +
             (kept > 0
               ? ` ${plural(kept, "saved job plan")} kept: find ${kept === 1 ? "it" : "them"} on the Main Sheet tab under "Plans of deleted sheets".`
               : ""),
@@ -387,8 +391,10 @@ export default function Home() {
                 <strong>2. The sheet and its table rows</strong>
                 <br />
                 <span className="hint">
-                  The rows of this sheet are deleted from the Home table. Saved
-                  job plans are kept. This cannot be undone.
+                  Only this sheet and its rows are deleted from the Home table.
+                  Other sheets are not touched, and rows that are also in
+                  another sheet stay. Saved job plans are kept. This cannot be
+                  undone.
                 </span>
               </button>
             </div>

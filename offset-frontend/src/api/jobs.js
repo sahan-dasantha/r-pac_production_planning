@@ -96,6 +96,11 @@ export const updateSheetRow = (batchId, orderId, changes) =>
     .patch(`/batches/${batchId}/rows/${orderId}/`, changes)
     .then((r) => r.data);
 
+// POST /api/batches/all/rows/ {so_number, reference_name, quantity, ...}
+// -> add one new work ticket by hand (bottom of the Home table). Returns { row }.
+export const addSheetRow = (fields) =>
+  api.post("/batches/all/rows/", fields).then((r) => r.data);
+
 // DELETE /api/batches/<id>/rows/<order_id>/ -> remove one order from the sheet
 export const deleteSheetRow = (batchId, orderId) =>
   api.delete(`/batches/${batchId}/rows/${orderId}/`).then((r) => r.data);
