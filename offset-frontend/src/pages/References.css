@@ -19,6 +19,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The Machine column (5th): machine names such as "SM - B" stay on one line. */
+.references-table td:nth-child(5) {
+  white-space: nowrap;
+}
+
 /* The Edit and Delete buttons stay on one line, on the right of the row,
    with a little space between them. */
 .references-table td:last-child {

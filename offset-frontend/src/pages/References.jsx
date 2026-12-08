@@ -116,6 +116,7 @@ export default function References() {
             <th>UPs</th>
             <th>Colours</th>
             <th>Sides</th>
+            <th>Machine</th>
             <th>Last updated</th>
             <th></th>
           </tr>
@@ -127,6 +128,7 @@ export default function References() {
               <td>{r.ups}</td>
               <td>{r.colours}</td>
               <td>{r.sides}</td>
+              <td>{r.default_machine || "-"}</td>
               <td>
                 {new Date(r.updated_at).toLocaleDateString()}
                 {r.updated_by ? ` · ${r.updated_by}` : ""}
@@ -149,7 +151,7 @@ export default function References() {
           ))}
           {!loading && data.results.length === 0 && (
             <tr>
-              <td colSpan="6" className="empty">
+              <td colSpan="7" className="empty">
                 No references found.
               </td>
             </tr>
