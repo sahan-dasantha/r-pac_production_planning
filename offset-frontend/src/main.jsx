@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import App from "./App";
+import "./responsive.css"; // NEW: must come after App, so it can adjust the pages' own CSS
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

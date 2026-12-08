@@ -58,7 +58,7 @@
 /* The table scrolls inside this box (sideways AND up/down), so a wide sheet
    never makes the whole page scroll, and the heading row stays in view. */
 .sheet-table-scroll {
-  max-height: 560px;
+  max-height: 800px;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
