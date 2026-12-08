@@ -15,9 +15,14 @@ export const uploadBatch = (file) => {
 // { id, filename, uploaded_at, uploaded_by, total, planned, skipped, pending }
 export const listBatches = () => api.get("/batches/").then((r) => r.data);
 
-// DELETE /api/batches/<id>/ -> remove one uploaded sheet (batch).
-// Its orders (and their plans) are removed with it. Returns nothing (204).
-export const deleteBatch = (id) => api.delete(`/batches/${id}/`);
+// DELETE /api/batches/<id>/?mode=sheet|all -> remove one uploaded sheet (batch).
+//   mode "sheet" (default): only the sheet leaves the Planning batch list;
+//                           its rows stay in the Home table.
+//   mode "all":             the sheet AND its rows in the Home table are deleted
+//                           (saved job plans are kept).
+// Returns { archived: true } or { deleted_rows, kept_plans }.
+export const deleteBatch = (id, mode = "sheet") =>
+  api.delete(`/batches/${id}/`, { params: { mode } }).then((r) => r.data);
 
 // GET /api/batches/<id>/orders/ -> EVERY order of the batch in one list.
 // Each order carries its Main sheet values (reference, or null if missing)

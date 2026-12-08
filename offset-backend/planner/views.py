@@ -255,13 +255,33 @@ class BatchViewSet(
 
     def destroy(self, request, *args, **kwargs):
         """
-        DELETE /api/batches/<id>/  ->  remove the sheet from the Planning batch list.
+        DELETE /api/batches/<id>/?mode=sheet   (the default)
+            Only the sheet is removed from the Planning batch list. NOTHING is
+            deleted: its orders, every edit made in the Home table and all saved
+            job plans stay in the database (the sheet is marked as archived).
 
-        NOTHING is deleted: the sheet, its orders, every edit made in the Home
-        table and all saved job plans stay in the database. The sheet is only
-        marked as archived, so it no longer shows in the list.
+        DELETE /api/batches/<id>/?mode=all
+            The sheet AND its rows in the Home table are deleted. An order that
+            has a saved job plan is kept for the plan (it shows on the Job plans
+            tab under "Plans of deleted sheets"), but it leaves the Home table.
+            Returns {"deleted_rows": N, "kept_plans": M}.
         """
         batch = self.get_object()
+        mode = request.query_params.get("mode", "sheet")
+
+        if mode == "all":
+            from .report import remove_everywhere  # here, to avoid a circular import
+
+            backfill_entries()
+            orders = [entry.order for entry in batch.entries.select_related("order")]
+            kept = 0
+            with transaction.atomic():
+                for order in orders:
+                    if remove_everywhere(order):
+                        kept += 1
+                batch.delete()
+            return Response({"deleted_rows": len(orders), "kept_plans": kept})
+
         batch.archived = True
         batch.save(update_fields=["archived"])
         return Response({"archived": True})
