@@ -66,6 +66,9 @@ class UploadBatch(models.Model):
     filename = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # "Deleting" a sheet on the Home tab only hides it: it leaves the Planning
+    # batch list, but the sheet, its orders and every edit stay in the database.
+    archived = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-uploaded_at"]

@@ -250,47 +250,21 @@ class BatchViewSet(
                 skipped=Count("entries", filter=Q(entries__order__status=SalesOrder.SKIPPED)),
                 pending=Count("entries", filter=Q(entries__order__status=SalesOrder.PENDING)),
             )
-            .filter(total__gt=0)
+            .filter(total__gt=0, archived=False)  # hidden sheets are not listed
         )
 
     def destroy(self, request, *args, **kwargs):
-        batch = self.get_object()
-        try:
-            kept = self.perform_destroy(batch)
-        except ProtectedError:
-            return Response(
-                {"detail": "This sheet is in use and cannot be removed."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        return Response({"kept_plans": kept})
+        """
+        DELETE /api/batches/<id>/  ->  remove the sheet from the Planning batch list.
 
-    def perform_destroy(self, instance):
+        NOTHING is deleted: the sheet, its orders, every edit made in the Home
+        table and all saved job plans stay in the database. The sheet is only
+        marked as archived, so it no longer shows in the list.
         """
-        Delete one sheet. Saved job plans are NEVER deleted:
-          - an order that is also in another sheet simply stays in that sheet;
-          - an order with a saved plan that was only in this sheet is kept too
-            (its plan stays in the Job plans tab, under "Plans of deleted sheets");
-          - an order with no plan was only a row of this sheet, so it is deleted.
-        Returns how many saved plans were kept without a sheet. All or nothing.
-        """
-        kept = 0
-        with transaction.atomic():
-            entries = list(instance.entries.select_related("order__job"))
-            instance.entries.all().delete()  # the orders leave this sheet
-            for entry in entries:
-                order = entry.order
-                newest = BatchOrder.objects.filter(order=order).order_by("-batch_id").first()
-                if newest is not None:
-                    if order.batch_id == instance.id:
-                        # still in another sheet: point it at the newest one
-                        order.batch_id, order.position = newest.batch_id, newest.position
-                        order.save(update_fields=["batch", "position"])
-                elif getattr(order, "job", None) is not None:
-                    kept += 1  # keeps its plan; its sheet becomes empty (SET_NULL)
-                else:
-                    order.delete()  # a plain row of this sheet, nothing to keep
-            instance.delete()
-        return kept
+        batch = self.get_object()
+        batch.archived = True
+        batch.save(update_fields=["archived"])
+        return Response({"archived": True})
 
     @action(detail=False, methods=["post"], parser_classes=[MultiPartParser])
     def upload(self, request):

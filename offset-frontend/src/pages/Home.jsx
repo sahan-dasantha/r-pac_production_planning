@@ -27,9 +27,13 @@ const todayText = () =>
   });
 
 /**
- * The Home tab: upload Excel sheets, choose which sheet to work on, delete a
- * sheet. The planning itself happens on the "Plan orders" tab, which opens on
- * the sheet chosen here (the choice is remembered by utils/selectedBatch).
+ * The Home tab: upload Excel sheets, choose which sheet to work on, remove a
+ * sheet from the list. The planning itself happens on the "Plan orders" tab,
+ * which opens on the sheet chosen here (the choice is remembered by
+ * utils/selectedBatch).
+ *
+ * Removing a sheet only hides it from the Planning batch list: the sheet, its
+ * orders and every edit stay in the database.
  */
 export default function Home() {
   const navigate = useNavigate(); // moves to another tab
@@ -44,6 +48,8 @@ export default function Home() {
   // ---------- Data ----------
   const [batches, setBatches] = useState([]);
   const [batchId, setBatchId] = useState(null);
+  // Changes after every upload, so the table below loads again.
+  const [tableVersion, setTableVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -178,6 +184,8 @@ export default function Home() {
       setBatchId(lastBatchId);
       saveSelectedBatch(lastBatchId);
     }
+    // The table shows ALL sheets: load it again, the new rows are at the bottom.
+    if (lastBatchId !== null) setTableVersion((v) => v + 1);
 
     if (files.length > 1) {
       notes.unshift(`${notes.length} of ${files.length} sheets uploaded.`);
@@ -202,7 +210,9 @@ export default function Home() {
     setProblems(null);
   }
 
-  // ---------- Delete the selected Excel sheet (batch) ----------
+  // ---------- Remove the selected Excel sheet (batch) from the list ----------
+  // Nothing is deleted: the server only hides the sheet. Its orders, the edits
+  // made in the table and all saved job plans stay in the database.
   async function handleDeleteBatch() {
     if (batchId === null || deletingBatch) return;
 
@@ -210,7 +220,7 @@ export default function Home() {
     const label = current?.filename ?? current?.name ?? "this sheet";
 
     const ok = window.confirm(
-      `Delete "${label}"? The sheet and its unplanned orders will be deleted. Saved job plans are kept. This cannot be undone.`,
+      `Remove "${label}" from the Planning batch list? The table below, its orders and your edits are kept. Only the dropdown entry is removed.`,
     );
     if (!ok) return;
 
@@ -219,8 +229,7 @@ export default function Home() {
     setProblems(null);
     setUploadNote("");
     try {
-      const res = await deleteBatch(batchId);
-      const kept = res?.data?.kept_plans ?? 0;
+      await deleteBatch(batchId);
       const list = await listBatches();
       setBatches(list);
       if (list.length > 0) {
@@ -229,13 +238,11 @@ export default function Home() {
       } else {
         setBatchId(null);
       }
-      if (kept > 0) {
-        setUploadNote(
-          `Sheet deleted. ${plural(kept, "saved job plan")} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`,
-        );
-      }
+      setUploadNote(
+        "Sheet removed from the Planning batch list. Its rows stay in the table below.",
+      );
     } catch (err) {
-      setUploadError(errorMessage(err, "Could not delete the sheet"));
+      setUploadError(errorMessage(err, "Could not remove the sheet"));
     } finally {
       setDeletingBatch(false);
     }
@@ -306,13 +313,18 @@ export default function Home() {
       ) : (
         !loading && (
           <div className="detail-placeholder">
-            No sheet yet. Choose an Excel file above to begin.
+            No sheet in the list. Choose an Excel file above to begin.
           </div>
         )
       )}
 
-      {/* The uploaded sheet itself, as a table (with Edit / Delete on each row) */}
-      <SheetTable batchId={batchId} onChanged={handleRowsChanged} />
+      {/* ALL the uploaded sheets as one table: every new upload is added at
+          the bottom. Rows stay when a sheet is removed from the dropdown. */}
+      <SheetTable
+        batchId="all"
+        refreshKey={tableVersion}
+        onChanged={handleRowsChanged}
+      />
     </div>
   );
 }

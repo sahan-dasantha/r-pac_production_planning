@@ -1,7 +1,10 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from .report import BatchReportView, SheetRowView, SheetRowsDeleteView
+from .report import (
+    AllSheetRowsDeleteView, AllSheetRowView, AllSheetsReportView,
+    BatchReportView, SheetRowView, SheetRowsDeleteView,
+)
 from .views import (
     BatchViewSet, ChangePasswordView, JobViewSet, MeView,
     ReferenceViewSet, SalesOrderViewSet,
@@ -14,6 +17,12 @@ router.register("orders", SalesOrderViewSet, basename="order")
 router.register("jobs", JobViewSet, basename="job")
 
 urlpatterns = router.urls + [
+    # NEW: ALL the uploaded sheets as one table (Home tab). These must stay
+    # above the "<int:pk>" addresses below; "all" is not a number, so they
+    # never clash with them.
+    path("batches/all/report/", AllSheetsReportView.as_view()),
+    path("batches/all/rows/delete/", AllSheetRowsDeleteView.as_view()),
+    path("batches/all/rows/<int:order_id>/", AllSheetRowView.as_view()),
     # The uploaded sheet as a table, for the Home page
     path("batches/<int:pk>/report/", BatchReportView.as_view()),
     # NEW: edit (PATCH) or remove (DELETE) one order of an uploaded sheet

@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -131,6 +132,63 @@ def remove_from_sheet(entry, batch_id):
     return False
 
 
+def edit_order(request, order, position):
+    """
+    Save the changed columns of ONE order and return its new table row.
+    Shared by the one-sheet and the all-sheets edit endpoints.
+    """
+    data = request.data
+    if not hasattr(data, "items"):
+        return Response({"detail": "Send the changed values as an object."}, status=400)
+
+    clean, errors = {}, {}
+    for key, raw in data.items():
+        column = EDITABLE.get(key)
+        if column is None:
+            continue  # not an editable column (id, status, ...): ignored
+        value, problem = convert_cell(column, raw)
+        if problem:
+            errors[key] = f"{column.label} {problem}"
+        else:
+            clean[key] = value
+    # NEW: Hold/Unhold is only "", Hold or Unhold (any capitals).
+    if "hold_status" in clean:
+        hold = HOLD_CHOICES.get(clean["hold_status"].strip().casefold())
+        if hold is None:
+            errors["hold_status"] = "Hold/Unhold must be empty, Hold or Unhold"
+        else:
+            clean["hold_status"] = hold
+    if errors:
+        return Response(
+            {"detail": "Some values are not valid.", "errors": errors}, status=400
+        )
+
+    job = getattr(order, "job", None)
+    quantity_changed = bool(
+        job and "quantity" in clean and job.quantity != clean["quantity"]
+    )
+    reference_changed = bool(
+        job and "reference_name" in clean
+        and normalize_name(job.reference_name) != normalize_name(clean["reference_name"])
+    )
+
+    plan_reset = False
+    with transaction.atomic():
+        if quantity_changed or reference_changed:
+            remove_job(job, request.user, "order edited with a different quantity or reference")
+            order.status = SalesOrder.PENDING
+            plan_reset = True
+        for field, value in clean.items():
+            setattr(order, field, value)
+        if clean or plan_reset:
+            order.save(update_fields=list(clean) + ["status"])
+
+    return Response({
+        "row": make_row(order, position, reference_lookup()),
+        "plan_reset": plan_reset,
+    })
+
+
 class BatchReportView(APIView):
     """Needs a login, like every other endpoint (see REST_FRAMEWORK in settings.py)."""
 
@@ -182,56 +240,7 @@ class SheetRowView(APIView):
         entry = self.get_entry(pk, order_id)
         order = entry.order
 
-        data = request.data
-        if not hasattr(data, "items"):
-            return Response({"detail": "Send the changed values as an object."}, status=400)
-
-        clean, errors = {}, {}
-        for key, raw in data.items():
-            column = EDITABLE.get(key)
-            if column is None:
-                continue  # not an editable column (id, status, ...): ignored
-            value, problem = convert_cell(column, raw)
-            if problem:
-                errors[key] = f"{column.label} {problem}"
-            else:
-                clean[key] = value
-        # NEW: Hold/Unhold is only "", Hold or Unhold (any capitals).
-        if "hold_status" in clean:
-            hold = HOLD_CHOICES.get(clean["hold_status"].strip().casefold())
-            if hold is None:
-                errors["hold_status"] = "Hold/Unhold must be empty, Hold or Unhold"
-            else:
-                clean["hold_status"] = hold
-        if errors:
-            return Response(
-                {"detail": "Some values are not valid.", "errors": errors}, status=400
-            )
-
-        job = getattr(order, "job", None)
-        quantity_changed = bool(
-            job and "quantity" in clean and job.quantity != clean["quantity"]
-        )
-        reference_changed = bool(
-            job and "reference_name" in clean
-            and normalize_name(job.reference_name) != normalize_name(clean["reference_name"])
-        )
-
-        plan_reset = False
-        with transaction.atomic():
-            if quantity_changed or reference_changed:
-                remove_job(job, request.user, "order edited with a different quantity or reference")
-                order.status = SalesOrder.PENDING
-                plan_reset = True
-            for field, value in clean.items():
-                setattr(order, field, value)
-            if clean or plan_reset:
-                order.save(update_fields=list(clean) + ["status"])
-
-        return Response({
-            "row": make_row(order, entry.position, reference_lookup()),
-            "plan_reset": plan_reset,
-        })
+        return edit_order(request, order, entry.position)
 
     # ---------------------------------------------------------- delete
     def delete(self, request, pk, order_id):
@@ -275,4 +284,106 @@ class SheetRowsDeleteView(APIView):
                         kept += 1
                     deleted += 1
 
+        return Response({"deleted": deleted, "kept_plans": kept})
+
+
+# ---------------------------------------------------------------------------
+# NEW: ALL the uploaded sheets as ONE table (the Home tab).
+# Every sheet that is uploaded adds its orders at the bottom. A sheet that is
+# removed from the Planning batch list (archived) keeps its rows here.
+# ---------------------------------------------------------------------------
+def remove_everywhere(order):
+    """
+    Take ONE order out of EVERY sheet that contains it (see remove_from_sheet).
+    Returns True when a saved plan was kept without any sheet.
+    Call it inside transaction.atomic().
+    """
+    kept = False
+    for entry in list(BatchOrder.objects.filter(order=order).select_related("order")):
+        if remove_from_sheet(entry, entry.batch_id):
+            kept = True
+    return kept
+
+
+class AllSheetsReportView(APIView):
+    """
+    GET /api/batches/all/report/
+
+    Same answer as the report of one sheet, but with the orders of every sheet:
+    the oldest sheet first, each sheet in its own row order, so the orders of a
+    new upload are added at the bottom. An order that is in several sheets
+    appears once, where it first appeared.
+    """
+
+    def get(self, request):
+        backfill_entries()
+        refs = reference_lookup()
+
+        rows, seen = [], set()
+        entries = BatchOrder.objects.select_related("order").order_by(
+            "batch__uploaded_at", "batch_id", "position"
+        )
+        for entry in entries:
+            if entry.order_id in seen:
+                continue
+            seen.add(entry.order_id)
+            rows.append(make_row(entry.order, len(rows) + 1, refs))
+
+        columns = table_columns(rows)
+        columns.append({"key": "status", "label": "Plan status", "kind": "status"})
+
+        return Response({
+            "batch": {"id": "all", "filename": "All uploaded sheets", "uploaded_at": None},
+            "total": len(rows),
+            "columns": columns,
+            "rows": rows,
+        })
+
+
+class AllSheetRowView(APIView):
+    """
+    PATCH  /api/batches/all/rows/<order_id>/   edit one order (any sheet)
+    DELETE /api/batches/all/rows/<order_id>/   remove it from every sheet
+    """
+
+    def get_entry(self, order_id):
+        backfill_entries()
+        entry = (
+            BatchOrder.objects.filter(order_id=order_id)
+            .select_related("order").order_by("batch_id").first()
+        )
+        if entry is None:
+            raise Http404
+        return entry
+
+    def patch(self, request, order_id):
+        entry = self.get_entry(order_id)
+        return edit_order(request, entry.order, entry.position)
+
+    def delete(self, request, order_id):
+        entry = self.get_entry(order_id)
+        with transaction.atomic():
+            kept_plan = remove_everywhere(entry.order)
+        return Response({"kept_plan": kept_plan})
+
+
+class AllSheetRowsDeleteView(APIView):
+    """
+    POST /api/batches/all/rows/delete/   {"ids": [12, 13, 14]}
+    -> {"deleted": 3, "kept_plans": 1}     ("Delete selected" in the Home table)
+    """
+
+    def post(self, request):
+        ids = request.data.get("ids") if hasattr(request.data, "get") else None
+        if (not isinstance(ids, list) or not ids or len(ids) > MAX_BULK_DELETE
+                or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+            return Response({"detail": "Send a list of order ids to delete."}, status=400)
+
+        backfill_entries()
+        deleted = kept = 0
+        with transaction.atomic():
+            for order in SalesOrder.objects.filter(id__in=ids):
+                if remove_everywhere(order):
+                    kept += 1
+                deleted += 1
         return Response({"deleted": deleted, "kept_plans": kept})
