@@ -55,7 +55,7 @@ export default function OrderList({ orders, selectedId, onSelect, loading }) {
     <section className="so-card" aria-label="Sales orders">
       <div className="card-head">
         <h2>Sales orders</h2>
-        <span className="card-tag">{fmt(orders.length)} in this batch</span>
+        <span className="card-tag">{fmt(orders.length)} orders</span>
       </div>
 
       {/* Progress counter: "142 / 1,500 planned" */}

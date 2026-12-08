@@ -304,7 +304,28 @@ class BatchViewSet(
 
     @action(detail=True, methods=["get"])
     def orders(self, request, pk=None):
-        """GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged)."""
+        """
+        GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged).
+        GET /api/batches/all/orders/  -> the orders of ALL uploaded sheets, in the
+        same order as the Home table (oldest sheet first). Removing a sheet from
+        the Planning batch list does not remove its orders from this list.
+        """
+        if pk == "all":
+            orders, seen = [], set()
+            entries = BatchOrder.objects.select_related("order__job").order_by(
+                "batch__uploaded_at", "batch_id", "position"
+            )
+            for entry in entries:
+                if entry.order_id in seen:
+                    continue  # an order that is in several sheets is listed once
+                seen.add(entry.order_id)
+                entry.order.position = len(orders) + 1  # the row number in the Home table
+                orders.append(entry.order)
+            data = SalesOrderSerializer(
+                orders, many=True, context={"refs": reference_lookup()}
+            ).data
+            return Response(data)
+
         batch = self.get_object()
         orders = []
         for entry in batch.entries.select_related("order__job").order_by("position"):

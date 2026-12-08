@@ -306,7 +306,7 @@ export default function Home() {
               {current.skipped.toLocaleString("en-US")} skipped
             </div>
           </div>
-          <button type="button" onClick={() => navigate(`${OFFSET}/plan`)}>
+          <button type="button" onClick={() => navigate(`${OFFSET}/job-plans`)}>
             Plan orders
           </button>
         </section>
