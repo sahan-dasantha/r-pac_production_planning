@@ -15,7 +15,7 @@ MAX_DB_INT = 2147483647
 def compute(quantity, ups, sides, colours):
     """
     Same as your Excel sheet (IMPRESSION =E/P, TOTAL IMPRESSION =N*R, TOTAL CLICKS =O*Q):
-        impressions       = ROUNDUP(quantity / ups)
+        impressions       = quantity / ups, rounded to the nearest whole number
         total impressions = impressions * sides
         total clicks      = total impressions * colours
 
@@ -28,7 +28,7 @@ def compute(quantity, ups, sides, colours):
 
 
 # ---------------------------------------------------------------------------
-# Main Sheet data (KEPT from your version, unchanged)
+# Main Sheet data (unchanged)
 # ---------------------------------------------------------------------------
 class Reference(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -60,12 +60,15 @@ class ReferenceHistory(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# NEW: one upload = one batch. Replaces ReferenceUpload / UploadedReference.
+# One upload = one batch (unchanged)
 # ---------------------------------------------------------------------------
 class UploadBatch(models.Model):
     filename = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # "Deleting" a sheet on the Home tab only hides it: it leaves the Planning
+    # batch list, but the sheet, its orders and every edit stay in the database.
+    archived = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-uploaded_at"]
@@ -75,11 +78,17 @@ class UploadBatch(models.Model):
 
 
 class SalesOrder(models.Model):
-    """One row of an uploaded sheet. Identified by the SO number (e.g. 26021008_0)."""
+    """
+    One row of an uploaded sheet. Identified by the work ticket / SO number
+    (e.g. 26021008_0).
+
+    Only the SO number is compulsory. Every other column of the sheet is
+    optional: a column the sheet does not have simply stays empty here.
+    """
     PENDING, PLANNED, SKIPPED = "pending", "planned", "skipped"
     STATUSES = [(PENDING, "Pending"), (PLANNED, "Planned"), (SKIPPED, "Skipped")]
 
-    # Re-uploading the same SO overwrites this row (update_or_create on so_number).
+    # Re-uploading the same SO updates this row (see save_batch in views.py).
     so_number = models.CharField(max_length=50, unique=True)
     # The NEWEST sheet that contains this order, and its row number there.
     # Which sheets contain the order is kept in BatchOrder (below).
@@ -89,20 +98,40 @@ class SalesOrder(models.Model):
     )
     position = models.PositiveIntegerField()  # 1, 2, 3 ... order in the sheet
 
-    reference_name = models.CharField(max_length=255)  # text, because it may not exist yet
-    order_type = models.CharField(max_length=100)
-    customer = models.CharField(max_length=255)
-    noc = models.PositiveIntegerField(default=0)       # Number of Changes
-    order_place_date = models.DateField(null=True, blank=True)
-    quantity = models.PositiveIntegerField()
-    value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
-
-    # NEW, optional columns of the uploaded sheet (shown on the Job plans tab).
-    # Empty when the sheet does not have that column.
+    # ---- columns used for planning ----
+    # "FG Description". Plain text, because it may not be in the Main sheet yet.
+    reference_name = models.CharField(max_length=255, blank=True, default="")
+    order_type = models.CharField(max_length=100, blank=True, default="")
+    customer = models.CharField(max_length=255, blank=True, default="")
+    noc = models.PositiveIntegerField(default=0)       # "No of Changes"
+    # NEW: default=0, so an order from a sheet without a Quantity column can be
+    # stored. It cannot be planned until it has a quantity (see views.py).
+    quantity = models.PositiveIntegerField(default=0)
     current_stage = models.CharField(max_length=100, blank=True, default="")
+
+    # ---- NEW: the other columns of the Planning Report (all optional) ----
+    work_ticket_date = models.DateField(null=True, blank=True)
+    cs_person = models.CharField(max_length=150, blank=True, default="")
+    customer_po_no = models.CharField(max_length=100, blank=True, default="")
+    delivery_location = models.CharField(max_length=255, blank=True, default="")
+    fg_code = models.CharField(max_length=50, blank=True, default="")
+    planned_delivery_date = models.DateField(null=True, blank=True)
+    buyer_po = models.CharField(max_length=100, blank=True, default="")
+    customer_material_no = models.CharField(max_length=100, blank=True, default="")
+    department = models.CharField(max_length=100, blank=True, default="")
+    unit_price = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    discount = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)  # percent
+    line_total = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    # e.g. "04-08-2026#19:28:54#palika.h" (date, time and user, as the report writes it)
+    released_to_planning = models.CharField(max_length=150, blank=True, default="")
+    received_by_planning = models.CharField(max_length=150, blank=True, default="")
+
+    # ---- columns of the OLDER sheet format (still accepted, optional) ----
+    order_place_date = models.DateField(null=True, blank=True)
+    value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     docket_stage = models.CharField(max_length=100, blank=True, default="")
-    hold_status = models.CharField(max_length=100, blank=True, default="")  # e.g. "Hold" / "Unhold"
-    fg = models.PositiveIntegerField(null=True, blank=True)  # finished goods; null = unknown
+    hold_status = models.CharField(max_length=100, blank=True, default="")  # "Hold" / "Unhold"
+    fg = models.PositiveIntegerField(null=True, blank=True)  # finished goods quantity; null = unknown
 
     status = models.CharField(max_length=10, choices=STATUSES, default=PENDING, db_index=True)
 
@@ -119,9 +148,8 @@ class SalesOrder(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# NEW: which orders are in which sheet. One order can be in SEVERAL sheets
-# (for example sheet 1-100, sheet 101-200 and the full sheet 1-200), so
-# uploading a bigger sheet never empties the earlier ones.
+# Which orders are in which sheet (unchanged). One order can be in SEVERAL
+# sheets, so uploading a bigger sheet never empties the earlier ones.
 # ---------------------------------------------------------------------------
 class BatchOrder(models.Model):
     batch = models.ForeignKey(UploadBatch, on_delete=models.CASCADE, related_name="entries")
@@ -136,7 +164,7 @@ class BatchOrder(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Job plan: one per sales order (the Job Plans table row)
+# Job plan: one per sales order (the Job Plans table row) (unchanged)
 # ---------------------------------------------------------------------------
 class Job(models.Model):
     sales_order = models.OneToOneField(SalesOrder, on_delete=models.CASCADE, related_name="job")
@@ -189,7 +217,7 @@ class Job(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Audit trail (KEPT from your version)
+# Audit trail (unchanged)
 # ---------------------------------------------------------------------------
 class JobLog(models.Model):
     ACTIONS = [("edited", "Edited"), ("deleted", "Deleted"), ("restored", "Restored")]

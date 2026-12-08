@@ -59,6 +59,8 @@ class SalesOrderSerializer(serializers.ModelSerializer):
     """
     value = serializers.DecimalField(max_digits=14, decimal_places=2,
                                      coerce_to_string=False, read_only=True)
+    # The order place date is the sheet's Work Ticket Date.
+    order_place_date = serializers.DateField(source="work_ticket_date", read_only=True)
     reference = serializers.SerializerMethodField()
     job = serializers.SerializerMethodField()
 
@@ -125,8 +127,10 @@ class JobSerializer(serializers.ModelSerializer):
     so_number = serializers.CharField(source="sales_order.so_number", max_length=50)
     order_type = serializers.CharField(source="sales_order.order_type", max_length=100)
     customer = serializers.CharField(source="sales_order.customer", max_length=255)
+    # The order place date is the sheet's Work Ticket Date: one value, shown
+    # (and edited) on the Home tab as "Work Ticket Date".
     order_place_date = serializers.DateField(
-        source="sales_order.order_place_date", required=False, allow_null=True)
+        source="sales_order.work_ticket_date", required=False, allow_null=True)
     noc = serializers.IntegerField(source="sales_order.noc", min_value=0, max_value=MAX_DB_INT)
     value = serializers.DecimalField(
         source="sales_order.value", max_digits=14, decimal_places=2,

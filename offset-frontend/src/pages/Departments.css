@@ -1,0 +1,162 @@
+/* =====================================================================
+   DEPARTMENTS (src/pages/Departments.css)
+   The department selection page, the "Coming soon" page and the department
+   badge in the header. Colours come from theme.css.
+   ===================================================================== */
+
+/* ---------- Header additions (used on every page after login) ---------- */
+.dash header .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* The department the user is working in, next to the title. */
+.dept-pill {
+  padding: 3px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+/* Link back to the department list. */
+.dash header .switch-dept {
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--gold-tint);
+  font-size: 14px;
+  text-decoration: none;
+}
+.dash header .switch-dept:hover {
+  border-color: var(--gold);
+}
+
+/* ---------- Selection page ---------- */
+.dept-page h2 {
+  margin: 0 0 4px;
+  font-size: 28px;
+}
+.dept-sub {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.dept-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* One department card. It is a link, so keyboard and mouse both work. */
+.dept-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 170px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+  color: var(--umber);
+  text-decoration: none;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.dept-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(43, 33, 18, 0.12);
+}
+/* Departments that are not set up yet look quieter. */
+.dept-card.soon {
+  border-top-color: var(--line);
+  background: var(--gold-wash);
+}
+.dept-name {
+  font-family: var(--font-head);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.dept-desc {
+  flex: 1;
+  color: var(--muted);
+  font-size: 14px;
+}
+.dept-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dept-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dept-tag.open {
+  background: #e4f3ea;
+  color: #2f7d4f;
+}
+.dept-tag.later {
+  background: var(--gold-tint);
+  color: var(--muted);
+}
+.dept-last {
+  color: var(--gold-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- "Coming soon" page ---------- */
+.soon-box {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 32px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+}
+.soon-box h2 {
+  margin: 0 0 8px;
+}
+.soon-box p {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+.soon-back {
+  display: inline-block;
+  padding: 9px 20px;
+  background: var(--gold);
+  border-radius: 6px;
+  color: var(--umber);
+  font-weight: 600;
+  text-decoration: none;
+}
+.soon-back:hover {
+  background: var(--gold-hover);
+}
+
+@media (max-width: 900px) {
+  .dept-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .dept-page h2 {
+    font-size: 24px;
+  }
+  .dept-grid {
+    grid-template-columns: 1fr;
+  }
+}

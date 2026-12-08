@@ -3,11 +3,19 @@ import { useNavigate } from "react-router-dom";
 import { deleteBatch, listBatches, uploadBatch } from "../api/jobs";
 import UploadPanel from "../Components/UploadPanel";
 import { errorMessage } from "../utils/errors";
+import { OFFSET } from "../Config/Departments";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
+import SheetTable from "../Components/SheetTable";
 import "./Home.css";
 
 const plural = (n, word) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+// ["A", "B", "C", "D", "E", "F", "G"] -> "A, B, C, D, E and 2 more" (keeps the message short)
+const shortList = (items, max = 5) =>
+  items.length <= max
+    ? items.join(", ")
+    : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
 
 // Today's date, e.g. "Thursday, 26 November 2026" (read from the computer's clock).
 const todayText = () =>
@@ -19,9 +27,13 @@ const todayText = () =>
   });
 
 /**
- * The Home tab: upload Excel sheets, choose which sheet to work on, delete a
- * sheet. The planning itself happens on the "Plan orders" tab, which opens on
- * the sheet chosen here (the choice is remembered by utils/selectedBatch).
+ * The Home tab: upload Excel sheets, choose which sheet to work on, remove a
+ * sheet from the list. The planning itself happens on the "Plan orders" tab,
+ * which opens on the sheet chosen here (the choice is remembered by
+ * utils/selectedBatch).
+ *
+ * Removing a sheet only hides it from the Planning batch list: the sheet, its
+ * orders and every edit stay in the database.
  */
 export default function Home() {
   const navigate = useNavigate(); // moves to another tab
@@ -36,6 +48,8 @@ export default function Home() {
   // ---------- Data ----------
   const [batches, setBatches] = useState([]);
   const [batchId, setBatchId] = useState(null);
+  // Changes after every upload, so the table below loads again.
+  const [tableVersion, setTableVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -116,6 +130,29 @@ export default function Home() {
         if (data.missing_references) {
           note += ` ${plural(data.missing_references, "reference")} not in the Main sheet yet.`;
         }
+        // Say what the sheet had and did not have
+        if (data.columns_total) {
+          note += ` ${data.columns_found} of ${data.columns_total} report columns found.`;
+        }
+        if (data.cannot_plan?.length) {
+          note += ` Warning: these orders cannot be planned without: ${data.cannot_plan.join(", ")}.`;
+        }
+        if (data.missing_columns?.length) {
+          note += ` Not in this sheet (left empty): ${shortList(data.missing_columns)}.`;
+        }
+        if (data.ignored_columns?.length) {
+          note += ` Ignored: ${shortList(data.ignored_columns)}.`;
+        }
+        // Say how many rows of other departments were left out (OFFSET filter).
+        // Harmless if the server does not send these fields.
+        if (data.skipped_other_departments) {
+          const names = shortList(
+            Object.entries(data.skipped_departments ?? {}).map(
+              ([name, n]) => `${name} ${n.toLocaleString("en-US")}`,
+            ),
+          );
+          note += ` ${plural(data.skipped_other_departments, "row")} of other departments left out (${names}).`;
+        }
         notes.push(note);
       } catch (err) {
         const body = err.response?.data;
@@ -147,6 +184,8 @@ export default function Home() {
       setBatchId(lastBatchId);
       saveSelectedBatch(lastBatchId);
     }
+    // The table shows ALL sheets: load it again, the new rows are at the bottom.
+    if (lastBatchId !== null) setTableVersion((v) => v + 1);
 
     if (files.length > 1) {
       notes.unshift(`${notes.length} of ${files.length} sheets uploaded.`);
@@ -171,7 +210,9 @@ export default function Home() {
     setProblems(null);
   }
 
-  // ---------- Delete the selected Excel sheet (batch) ----------
+  // ---------- Remove the selected Excel sheet (batch) from the list ----------
+  // Nothing is deleted: the server only hides the sheet. Its orders, the edits
+  // made in the table and all saved job plans stay in the database.
   async function handleDeleteBatch() {
     if (batchId === null || deletingBatch) return;
 
@@ -179,7 +220,7 @@ export default function Home() {
     const label = current?.filename ?? current?.name ?? "this sheet";
 
     const ok = window.confirm(
-      `Delete "${label}"? The sheet and its unplanned orders will be deleted. Saved job plans are kept. This cannot be undone.`,
+      `Remove "${label}" from the Planning batch list? The table below, its orders and your edits are kept. Only the dropdown entry is removed.`,
     );
     if (!ok) return;
 
@@ -188,8 +229,7 @@ export default function Home() {
     setProblems(null);
     setUploadNote("");
     try {
-      const res = await deleteBatch(batchId);
-      const kept = res?.data?.kept_plans ?? 0;
+      await deleteBatch(batchId);
       const list = await listBatches();
       setBatches(list);
       if (list.length > 0) {
@@ -198,15 +238,33 @@ export default function Home() {
       } else {
         setBatchId(null);
       }
-      if (kept > 0) {
-        setUploadNote(
-          `Sheet deleted. ${plural(kept, "saved job plan")} kept: find ${kept === 1 ? "it" : "them"} on the Job plans tab under "Plans of deleted sheets".`,
-        );
-      }
+      setUploadNote(
+        "Sheet removed from the Planning batch list. Its rows stay in the table below.",
+      );
     } catch (err) {
-      setUploadError(errorMessage(err, "Could not delete the sheet"));
+      setUploadError(errorMessage(err, "Could not remove the sheet"));
     } finally {
       setDeletingBatch(false);
+    }
+  }
+
+  // ---------- NEW: an order of the sheet was edited or deleted ----------
+  // Called by the table. The "Sheet to plan" counts (planned / pending) may have
+  // changed, so load the sheet list again.
+  async function handleRowsChanged() {
+    try {
+      const list = await listBatches();
+      setBatches(list);
+      if (!list.some((b) => b.id === batchId)) {
+        // The sheet has no orders left, so it left the list: open the newest one.
+        const next = list[0]?.id ?? null;
+        setBatchId(next);
+        if (next !== null) saveSelectedBatch(next);
+      }
+    } catch {
+      setLoadError(
+        "The change was saved, but the sheet list could not be refreshed.",
+      );
     }
   }
 
@@ -248,17 +306,25 @@ export default function Home() {
               {current.skipped.toLocaleString("en-US")} skipped
             </div>
           </div>
-          <button type="button" onClick={() => navigate("/plan")}>
+          <button type="button" onClick={() => navigate(`${OFFSET}/job-plans`)}>
             Plan orders
           </button>
         </section>
       ) : (
         !loading && (
           <div className="detail-placeholder">
-            No sheet yet. Choose an Excel file above to begin.
+            No sheet in the list. Choose an Excel file above to begin.
           </div>
         )
       )}
+
+      {/* ALL the uploaded sheets as one table: every new upload is added at
+          the bottom. Rows stay when a sheet is removed from the dropdown. */}
+      <SheetTable
+        batchId="all"
+        refreshKey={tableVersion}
+        onChanged={handleRowsChanged}
+      />
     </div>
   );
 }

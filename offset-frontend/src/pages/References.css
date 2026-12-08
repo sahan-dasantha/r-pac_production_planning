@@ -1,0 +1,42 @@
+/* =====================================================================
+   REFERENCES PAGE (src/pages/References.css)
+
+   Only styles that belong to this page. The table, toolbar, pager, popups
+   and colours come from Dashboard.css and theme.css, so nothing is removed
+   from those files. Every rule here starts with .references-table, so it
+   can only affect the References table and no other table in the app.
+   ===================================================================== */
+
+/* UPs is the key number on this page, so it is bold and lines up. */
+.references-table td:nth-child(2) {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Colours and sides line up as numbers too. */
+.references-table td:nth-child(3),
+.references-table td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Machine column (5th): machine names such as "SM - B" stay on one line. */
+.references-table td:nth-child(5) {
+  white-space: nowrap;
+}
+
+/* The Edit and Delete buttons stay on one line, on the right of the row,
+   with a little space between them. */
+.references-table td:last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+.references-table td:last-child button {
+  margin-left: 6px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+/* The Delete button is the grey Edit-style button with red text. */
+.references-table .delete-btn {
+  color: var(--danger);
+}

@@ -1,5 +1,6 @@
 """Excel reading (the upload) and writing (the Job plans download)."""
 import re
+from collections import namedtuple
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -11,7 +12,7 @@ from openpyxl.utils import get_column_letter
 
 from django.utils import timezone
 
-MAX_HEADER_SEARCH_ROWS = 10   # your sheets have a title row above the header
+MAX_HEADER_SEARCH_ROWS = 10   # the report has a title row above the headings
 MAX_ERRORS_SHOWN = 50         # show the first 50 problems, count the rest
 MAX_INT = 2_000_000_000
 
@@ -42,69 +43,138 @@ def normalize_name(value):
     return " ".join(str(value).split()).casefold()
 
 
+# ======================================================================
+# THE COLUMNS WE UNDERSTAND
+#
+# This one table drives everything: which headings are recognised, how each
+# cell is checked, and the labels shown on the Home page.
+#
+#   key      - the field name in the database (SalesOrder)
+#   label    - the column heading shown to the user
+#   kind     - how the cell is read: text, int, date, money2, money6, percent
+#   max_len  - longest allowed text (text columns only)
+#   aliases  - other spellings of the heading we accept (lower case; capitals,
+#              spaces and punctuation are ignored, so "Unit Price ($)" is
+#              matched by "unit price")
+#   core     - True for the columns of the Planning Report. These are the ones
+#              reported as "missing" when a sheet does not have them.
+#              Older-format columns (core=False) are still read when present.
+#
+# Any column that is NOT in this table is ignored.
+# ======================================================================
+SheetColumn = namedtuple("SheetColumn", "key label kind max_len aliases core")
+
+SHEET_COLUMNS = [
+    # ---- the Planning Report, in the order of the report ----
+    SheetColumn("work_ticket_date", "Work Ticket Date", "date", None,
+                {"work ticket date", "wt date"}, True),
+    SheetColumn("so_number", "Work Ticket No", "text", 50,
+                {"work ticket no", "work ticket number", "work ticket", "wt no",
+                 # spellings from the older sheets
+                 "so number", "new so nu", "new so number", "so no", "so",
+                 "sales order", "sales order number", "sales order no"}, True),
+    SheetColumn("cs_person", "CS Person", "text", 150,
+                {"cs person", "cs", "cs name", "customer service person"}, True),
+    SheetColumn("customer_po_no", "Customer PO No", "text", 100,
+                {"customer po no", "customer po", "customer po number", "po no"}, True),
+    SheetColumn("order_type", "Order Type", "text", 100,
+                {"order type", "ordertype"}, True),
+    SheetColumn("customer", "Customer", "text", 255,
+                {"customer", "customer name"}, True),
+    SheetColumn("delivery_location", "Delivery Location", "text", 255,
+                {"delivery location", "delivery address"}, True),
+    SheetColumn("fg_code", "FG Code", "text", 50,
+                {"fg code"}, True),
+    # The "reference" the planner looks up in the Main sheet (UPs, colours, sides).
+    SheetColumn("reference_name", "FG Description", "text", 255,
+                {"fg description", "fg desc", "reference", "references",
+                 "refferance", "refferances", "reference number", "reference no",
+                 "ref", "ref no"}, True),
+    SheetColumn("quantity", "Quantity", "int", None,
+                {"quantity", "qty"}, True),
+    SheetColumn("noc", "No of Changes", "int", None,
+                {"no of changes", "number of changes", "noc", "changes"}, True),
+    SheetColumn("planned_delivery_date", "Planned Delivery Date", "date", None,
+                {"planned delivery date", "planned delivery", "delivery date"}, True),
+    SheetColumn("current_stage", "Current Stage", "text", 100,
+                {"current stage", "stage", "current status"}, True),
+    SheetColumn("buyer_po", "Buyer PO", "text", 100,
+                {"buyer po", "buyer po no"}, True),
+    SheetColumn("customer_material_no", "Customer Material No", "text", 100,
+                {"customer material no", "customer material number",
+                 "customer material", "material no"}, True),
+    SheetColumn("department", "Department", "text", 100,
+                {"department", "dept"}, True),
+    SheetColumn("unit_price", "Unit Price ($)", "money6", None,
+                {"unit price"}, True),
+    SheetColumn("discount", "Discount (%)", "percent", None,
+                {"discount"}, True),
+    SheetColumn("line_total", "Line Total ($)", "money2", None,
+                {"line total"}, True),
+    SheetColumn("released_to_planning", "Work Ticket Released to Planning", "text", 150,
+                {"work ticket released to planning", "released to planning"}, True),
+    SheetColumn("received_by_planning", "Work Ticket Received by Planning", "text", 150,
+                {"work ticket received by planning", "received by planning"}, True),
+
+    # ---- columns of the OLDER sheet format: still read when present ----
+    SheetColumn("order_place_date", "Order Place Date", "date", None,
+                {"order place date", "order placed date", "order date", "place date"}, False),
+    SheetColumn("value", "Value", "money2", None,
+                {"value", "order value"}, False),
+    SheetColumn("docket_stage", "Docket Stage", "text", 100,
+                {"docket stage", "docket status"}, False),
+    SheetColumn("fg", "FG", "int", None,
+                {"fg", "finished goods", "finished good", "fg qty", "fg quantity"}, False),
+    SheetColumn("hold_status", "Hold/Unhold", "text", 100,
+                # "Hold/Unhold" becomes "holdunhold" once the punctuation is removed
+                {"hold unhold", "holdunhold", "hold status", "hold"}, False),
+]
+
+LABELS = {c.key: c.label for c in SHEET_COLUMNS}
+ALIAS_TO_KEY = {alias: c.key for c in SHEET_COLUMNS for alias in c.aliases}
+CORE_KEYS = [c.key for c in SHEET_COLUMNS if c.core]
+
+# The one column a sheet MUST have: it identifies each row.
+IDENTIFIER = "so_number"
+
+# Without these two an order can be stored and shown, but not planned.
+NEEDED_FOR_PLANNING = ("reference_name", "quantity")
+
+# If the column exists, these cells must not be blank (a blank here is a data problem).
+COMPULSORY_CELLS = {"so_number", "reference_name", "quantity"}
+
+# What a blank cell becomes in the other columns (anything not listed -> empty / None).
+BLANK_VALUE = {"noc": 0, "value": Decimal("0.00")}
+
+# Only the orders of these departments are kept, when the sheet has a Department
+# column. Compared with spaces collapsed and capitals ignored, so "Offset" and
+# "OFFSET " both match. If your sheet writes it differently (for example
+# "OFFSET PRINTING"), add that spelling here in lower case.
+ALLOWED_DEPARTMENTS = {"offset"}
+
 # ----------------------------------------------------------------------
-# READ
+# Reading cells
 # ----------------------------------------------------------------------
-# These columns MUST be in the sheet.
-REQUIRED_LABELS = {
-    "so_number": "SO number",
-    "reference": "Reference",
-    "order_type": "Order type",
-    "customer": "Customer",
-    "noc": "Number of changes",
-    "order_place_date": "Order place date",
-    "quantity": "Quantity",
-    "value": "Value",
-}
-# These columns are OPTIONAL. If the sheet has them they are stored and shown
-# on the Job plans tab; if not, the upload still works.
-OPTIONAL_LABELS = {
-    "current_stage": "Current stage",
-    "docket_stage": "Docket stage",
-    "fg": "FG",
-    "hold_status": "Hold/Unhold",
-}
-LABELS = {**REQUIRED_LABELS, **OPTIONAL_LABELS}
-
-# Accepted header spellings (compared in lower case, punctuation ignored).
-# "New S/O Nu", "REFFERANCE" and "CUSTOMER " from your own sheets all work.
-HEADER_ALIASES = {
-    "so_number": {"so number", "new so nu", "new so number", "so no", "so",
-                  "sales order", "sales order number", "sales order no"},
-    "reference": {"reference", "references", "refferance", "refferances",
-                  "reference number", "reference no", "ref", "ref no"},
-    "order_type": {"order type", "ordertype"},
-    "customer": {"customer", "customer name"},
-    "noc": {"noc", "number of changes", "no of changes", "changes"},
-    "order_place_date": {"order place date", "order placed date",
-                         "order date", "place date"},
-    "quantity": {"quantity", "qty"},
-    "value": {"value", "order value"},
-    # optional
-    "current_stage": {"current stage", "stage", "current status"},
-    "docket_stage": {"docket stage", "docket status"},
-    "fg": {"fg", "finished goods", "finished good", "fg qty", "fg quantity"},
-    # "Hold/Unhold" becomes "holdunhold" once the punctuation is removed
-    "hold_status": {"hold unhold", "holdunhold", "hold status", "hold"},
-}
-ALIAS_TO_FIELD = {a: f for f, names in HEADER_ALIASES.items() for a in names}
-
-
 def header_key(cell):
+    """'Unit Price ($)' -> 'unit price'. Used to recognise headings."""
     text = re.sub(r"[^a-z0-9 ]", "", str(cell).casefold())
     return " ".join(text.split())
 
 
 def match_header(row):
-    """If this row looks like the header, return {field: column index}."""
+    """
+    If this row looks like the heading row, return {key: column index}.
+    A heading row has at least two columns we know. Which of them it is
+    missing is decided later.
+    """
     found = {}
     for index, cell in enumerate(row):
         if cell is None:
             continue
-        field = ALIAS_TO_FIELD.get(header_key(cell))
-        if field and field not in found:
-            found[field] = index
-    return found if len(found) >= 3 else None
+        key = ALIAS_TO_KEY.get(header_key(cell))
+        if key and key not in found:  # a repeated heading is ignored
+            found[key] = index
+    return found if len(found) >= 2 else None
 
 
 def is_blank(value):
@@ -113,7 +183,7 @@ def is_blank(value):
 
 def to_text(value):
     if isinstance(value, float) and value.is_integer():
-        value = int(value)
+        value = int(value)  # a work ticket typed as a number: 26020803 not 26020803.0
     return clean_name(value)
 
 
@@ -132,22 +202,24 @@ def to_int(value):
     return int(number)
 
 
-def to_decimal(value):
+def to_decimal(value, places, limit):
+    """A number with `places` decimals, or None. `limit` keeps it inside the database column."""
     if isinstance(value, bool):
         return None
     try:
         number = Decimal(str(value).replace(",", "").strip())
     except InvalidOperation:
         return None
-    if not number.is_finite() or abs(number) >= Decimal(10) ** 12:
+    if not number.is_finite() or abs(number) >= limit:
         return None
-    return number.quantize(Decimal("0.01"))
+    return number.quantize(Decimal(1).scaleb(-places))
 
 
 DATE_FORMATS = ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%d.%m.%Y", "%d/%m/%y")
 
 
 def to_date(value):
+    """A date from an Excel date cell, an Excel serial number, or text like 2026-08-04."""
     result = None
     if isinstance(value, datetime):
         result = value.date()
@@ -168,159 +240,200 @@ def to_date(value):
     return result
 
 
+def convert_cell(column, raw):
+    """
+    Check and convert ONE cell. Returns (clean value, problem).
+    `problem` is None when the cell is fine, otherwise a short message.
+    """
+    key, kind = column.key, column.kind
+    blank = is_blank(raw)
+
+    # Cells the app cannot do without, in a column that exists.
+    if blank and key in COMPULSORY_CELLS:
+        return None, "is empty"
+
+    if kind == "text":
+        if blank:
+            return "", None
+        text = to_text(raw)
+        if len(text) > column.max_len:
+            return None, f"is too long (maximum {column.max_len} characters)"
+        return text, None
+
+    if kind == "int":
+        if blank:
+            return BLANK_VALUE.get(key), None
+        number = to_int(raw)
+        smallest = 1 if key == "quantity" else 0
+        if number is None or number < smallest or number > MAX_INT:
+            return None, f"must be a whole number of {smallest} or more"
+        return number, None
+
+    if kind == "date":
+        if blank:
+            return None, None  # e.g. Planned Delivery Date is often empty
+        parsed = to_date(raw)
+        if parsed is None:
+            return None, "is not a valid date (use DD/MM/YYYY)"
+        return parsed, None
+
+    # money2 / money6 / percent: numbers with decimals
+    places, limit = {"money2": (2, 10 ** 12), "money6": (6, 10 ** 8), "percent": (2, 10 ** 5)}[kind]
+    if blank:
+        return BLANK_VALUE.get(key), None
+    number = to_decimal(raw, places, limit)
+    if number is None or number < 0:
+        return None, "must be a number (0 or more)"
+    return number, None
+
+
+# ----------------------------------------------------------------------
+# Reading a whole sheet
+# ----------------------------------------------------------------------
+class ParsedSheet:
+    """What was read from an uploaded workbook."""
+
+    def __init__(self, rows, found_keys, ignored, skipped_departments=None):
+        self.rows = rows                       # one dict per order (only the columns the sheet has)
+        self.ignored = ignored                 # headings we do not use, e.g. ['Remarks']
+        # Columns of the Planning Report that this sheet does not have:
+        self.missing = [LABELS[k] for k in CORE_KEYS if k not in found_keys]
+        self.found_count = len([k for k in CORE_KEYS if k in found_keys])
+        self.core_count = len(CORE_KEYS)
+        # Missing columns that stop an order from being planned:
+        self.cannot_plan = [LABELS[k] for k in NEEDED_FOR_PLANNING if k not in found_keys]
+        # NEW: rows left out because they belong to another department,
+        # e.g. {"FLEXO": 12, "(BLANK)": 3}
+        self.skipped_departments = skipped_departments or {}
+        self.skipped_count = sum(self.skipped_departments.values())
+
+
 def validate_rows(columns, rows):
     """Check every row. Returns the clean orders, or raises with ALL problems."""
     orders, errors, seen = [], [], {}
 
-    def cell(row, field):
-        i = columns[field]
-        return row[i] if i < len(row) else None
-
     for row_number, row in rows:
+        order = {"row": row_number}
         before = len(errors)
 
-        def bad(field, message):
-            errors.append({"row": row_number, "column": LABELS[field], "message": message})
+        for column in SHEET_COLUMNS:
+            if column.key not in columns:
+                continue  # the sheet does not have this column: leave it out
+            index = columns[column.key]
+            raw = row[index] if index < len(row) else None
+            value, problem = convert_cell(column, raw)
+            if problem:
+                errors.append({"row": row_number, "column": column.label, "message": problem})
+            else:
+                order[column.key] = value
 
-        def text_field(field, max_len):
-            raw = cell(row, field)
-            if is_blank(raw):
-                bad(field, "is empty")
-                return None
-            text = to_text(raw)
-            if len(text) > max_len:
-                bad(field, f"is too long (maximum {max_len} characters)")
-                return None
-            return text
-
-        so = text_field("so_number", 50)
+        # The same work ticket twice in one sheet is a mistake in the sheet.
+        so = order.get(IDENTIFIER)
         if so:
-            key = so.casefold()
-            if key in seen:
-                bad("so_number", f"'{so}' is repeated (first seen in row {seen[key]})")
-            else:
-                seen[key] = row_number
-
-        reference = text_field("reference", 255)
-        order_type = text_field("order_type", 100)
-        customer = text_field("customer", 255)
-
-        raw = cell(row, "noc")
-        noc = 0
-        if not is_blank(raw):
-            noc = to_int(raw)
-            if noc is None or noc < 0:
-                bad("noc", "must be a whole number (0 or more)")
-
-        raw = cell(row, "order_place_date")
-        placed = None
-        if is_blank(raw):
-            bad("order_place_date", "is empty")
-        else:
-            placed = to_date(raw)
-            if placed is None:
-                bad("order_place_date", "is not a valid date (use DD/MM/YYYY)")
-
-        raw = cell(row, "quantity")
-        quantity = None
-        if is_blank(raw):
-            bad("quantity", "is empty")
-        else:
-            quantity = to_int(raw)
-            if quantity is None or quantity < 1 or quantity > MAX_INT:
-                bad("quantity", "must be a whole number of 1 or more")
-
-        raw = cell(row, "value")
-        value = None
-        if is_blank(raw):
-            bad("value", "is empty")
-        else:
-            value = to_decimal(raw)
-            if value is None or value < 0:
-                bad("value", "must be a number (0 or more)")
-
-        # ---- optional columns: only read them when the sheet has them ----
-        optional = {}
-        for field in ("current_stage", "docket_stage", "hold_status"):
-            if field in columns:
-                raw = cell(row, field)
-                text = "" if is_blank(raw) else to_text(raw)
-                if len(text) > 100:
-                    bad(field, "is too long (maximum 100 characters)")
-                else:
-                    optional[field] = text
-        if "fg" in columns:
-            raw = cell(row, "fg")
-            if is_blank(raw):
-                optional["fg"] = None  # unknown
-            else:
-                fg = to_int(raw)
-                if fg is None or fg < 0 or fg > MAX_INT:
-                    bad("fg", "must be a whole number (0 or more)")
-                else:
-                    optional["fg"] = fg
+            first = seen.setdefault(so.casefold(), row_number)
+            if first != row_number:
+                errors.append({"row": row_number, "column": LABELS[IDENTIFIER],
+                               "message": f"'{so}' is repeated (first seen in row {first})"})
 
         if len(errors) == before:
-            orders.append({
-                "row": row_number, "so_number": so, "reference_name": reference,
-                "order_type": order_type, "customer": customer, "noc": noc,
-                "order_place_date": placed, "quantity": quantity, "value": value,
-                **optional,
-            })
+            orders.append(order)
 
     if errors:
         raise SheetValidationError(errors)
     if not orders:
-        raise ExcelReadError("The sheet has a header row but no orders below it.")
+        raise ExcelReadError("The sheet has a heading row but no orders below it.")
     return orders
 
+def filter_by_department(columns, rows):
+    """
+    Keep only the rows of the allowed department (OFFSET).
+    Returns (kept_rows, skipped) where skipped = {department name: row count}.
+
+    A sheet without a Department column cannot be filtered, so all its rows
+    are kept. A row with an empty Department is not OFFSET, so it is left out.
+    """
+    index = columns.get("department")
+    if index is None:
+        return rows, {}
+
+    kept, skipped = [], {}
+    for row_number, row in rows:
+        raw = row[index] if index < len(row) else None
+        name = "" if is_blank(raw) else to_text(raw)
+        if normalize_name(name) in ALLOWED_DEPARTMENTS:
+            kept.append((row_number, row))
+        else:
+            label = name.upper() or "(BLANK)"
+            skipped[label] = skipped.get(label, 0) + 1
+    return kept, skipped
 
 def parse_sales_orders(file):
-    """Read an uploaded workbook. Returns a list of clean order dicts."""
+    """Read an uploaded workbook. Returns a ParsedSheet."""
     try:
         wb = load_workbook(file, read_only=True, data_only=True)
     except Exception:
         raise ExcelReadError("Could not read this file. Please upload a valid .xlsx workbook.")
 
     try:
-        missing_report = None
+        no_identifier = False
         for ws in wb.worksheets:
             if hasattr(ws, "reset_dimensions"):
                 ws.reset_dimensions()  # some exports store a wrong sheet size
-            columns, rows = None, []
+            columns, header, rows = None, None, []
             for row_number, row in enumerate(ws.iter_rows(values_only=True), start=1):
                 if columns is None:
                     if row_number > MAX_HEADER_SEARCH_ROWS:
                         break
                     columns = match_header(row)
+                    header = row
                     continue
                 if all(is_blank(c) for c in row):
                     continue
                 rows.append((row_number, row))
             if columns is None:
                 continue
-            missing = [REQUIRED_LABELS[f] for f in REQUIRED_LABELS if f not in columns]
-            if missing:
-                missing_report = missing
+            if IDENTIFIER not in columns:
+                no_identifier = True
                 continue
-            return validate_rows(columns, rows)
 
-        if missing_report:
-            raise ExcelReadError("These columns are missing: " + ", ".join(missing_report) + ".")
+            # Headings we do not use are ignored, but listed so the user knows.
+            used = set(columns.values())
+            ignored = [clean_name(cell) for i, cell in enumerate(header)
+                       if i not in used and not is_blank(cell)]
+                        # NEW: keep only the OFFSET rows BEFORE the cells are checked
+            rows, skipped = filter_by_department(columns, rows)
+            if not rows and skipped:
+                found = ", ".join(sorted(skipped))
+                raise ExcelReadError(
+                    f"The sheet has no OFFSET orders. Departments found: {found}. "
+                    "Nothing was uploaded."
+                )
+            return ParsedSheet(
+                validate_rows(columns, rows), set(columns), ignored, skipped
+            )
+
+        if no_identifier:
+            raise ExcelReadError(
+                f"The sheet has no '{LABELS[IDENTIFIER]}' column. It is needed to "
+                "identify each order."
+            )
         raise ExcelReadError(
             "Could not find the column headings in the first "
-            f"{MAX_HEADER_SEARCH_ROWS} rows. Expected: " + ", ".join(REQUIRED_LABELS.values()) + "."
+            f"{MAX_HEADER_SEARCH_ROWS} rows. The sheet needs at least a "
+            f"'{LABELS[IDENTIFIER]}' column and one more known column "
+            "(for example FG Description or Quantity)."
         )
     finally:
         wb.close()
 
 
 # ----------------------------------------------------------------------
-# WRITE: the Job plans download, with real Excel formulas
+# WRITE: the Job plans download, with real Excel formulas (unchanged)
 # ----------------------------------------------------------------------
 FONT = "Arial"
 HEADER_FILL = PatternFill("solid", start_color="D4A72C")  # gold, as in the app
 HEADER_FONT = Font(name=FONT, bold=True, color="2B2112")  # umber
+
 
 def _updated_date(job):
     """The day the plan was last saved (in the server's local time zone)."""
@@ -344,7 +457,7 @@ COLUMNS = [
     ("noc", "NOC", 10, "#,##0"),
     ("reference", "References", 46, None),
     ("customer", "Customer", 30, None),
-    ("order_place_date", "Order Place", 14, "DD/MM/YYYY"),
+    ("order_place_date", "Order place date", 16, "DD/MM/YYYY"),
     ("value", "Value", 14, "#,##0.00"),
     ("impressions", "Impression", 14, "#,##0"),
     ("total_impressions", "Total Impression", 18, "#,##0"),
@@ -367,7 +480,8 @@ GETTERS = {
     "noc": lambda j: j.sales_order.noc,
     "reference": lambda j: j.reference_name,
     "customer": lambda j: j.sales_order.customer,
-    "order_place_date": lambda j: j.sales_order.order_place_date,
+    # The order place date is the sheet's Work Ticket Date.
+    "order_place_date": lambda j: j.sales_order.work_ticket_date,
     "value": lambda j: float(j.sales_order.value),
     "ups": lambda j: j.ups,
     "colours": lambda j: j.colours,

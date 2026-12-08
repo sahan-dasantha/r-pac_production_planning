@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .excel import (
-    ExcelReadError, SheetValidationError, build_jobs_workbook,
+    SHEET_COLUMNS, ExcelReadError, SheetValidationError, build_jobs_workbook,
     normalize_name, parse_sales_orders,
 )
 from .models import (
@@ -30,8 +30,11 @@ from .serializers import (
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # reject files over 10 MB
 TRACKED = ["ups", "colours", "sides", "default_machine"]
 TRACKED_JOB_FIELDS = ["machine", "ups", "colours", "sides", "total_clicks"]
-# Optional sheet columns that are stored on the order when the sheet has them.
-OPTIONAL_ORDER_FIELDS = ["current_stage", "docket_stage", "fg", "hold_status"]
+
+# NEW: every sheet column that is stored on an order (all of them except the
+# work ticket number, which is the order's identity). Which of these an upload
+# actually updates depends on which columns that sheet has (see save_batch).
+SHEET_FIELDS = [c.key for c in SHEET_COLUMNS if c.key != "so_number"]
 
 
 # ------------------------------------------------------------------ helpers
@@ -74,7 +77,7 @@ def edit_snapshot(job):
     o = job.sales_order
     values = {
         "so_number": o.so_number, "order_type": o.order_type, "customer": o.customer,
-        "order_place_date": o.order_place_date, "noc": o.noc, "value": o.value,
+        "order_place_date": o.work_ticket_date, "noc": o.noc, "value": o.value,
         "current_stage": o.current_stage, "docket_stage": o.docket_stage,
         "hold_status": o.hold_status, "fg": o.fg,
         "reference_name": job.reference_name, "quantity": job.quantity,
@@ -150,18 +153,19 @@ class ReferenceViewSet(viewsets.ModelViewSet):
 def save_batch(filename, rows, user):
     """
     Store one uploaded sheet as a batch. All or nothing.
+
     A SO number that already exists is UPDATED with the new details and is
     added to this batch. It also STAYS in the earlier sheets that had it, so
-    uploading a bigger sheet never empties the smaller ones. Its saved plan is
-    kept, unless the quantity or reference changed, in which case the plan is
-    no longer valid: it is deleted (and logged) and the order becomes pending again.
+    uploading a bigger sheet never empties the smaller ones.
+
+    Only the columns THIS sheet has are written. A column the sheet does not
+    have never wipes what an earlier upload saved. An order's saved plan is
+    kept, unless its quantity or reference changed, in which case the plan is
+    no longer valid: it is deleted (and logged) and the order becomes pending.
     """
     refs = reference_lookup()
-    fields = ["reference_name", "order_type", "customer", "noc",
-              "order_place_date", "quantity", "value"]
-    # Only the optional columns that this sheet actually has: a sheet without
-    # them must not wipe the values saved by an earlier upload.
-    fields += [f for f in OPTIONAL_ORDER_FIELDS if rows and f in rows[0]]
+    # NEW: the columns this sheet has (every row has the same keys).
+    fields = [f for f in SHEET_FIELDS if rows and f in rows[0]]
     so_numbers = [r["so_number"] for r in rows]
 
     with transaction.atomic():
@@ -184,9 +188,13 @@ def save_batch(filename, rows, user):
                     status=SalesOrder.PENDING, **values))
                 continue
 
+            # NEW: the plan only becomes invalid when the sheet CHANGES the quantity or
+            # the reference. A sheet without those columns cannot change them.
             job = getattr(order, "job", None)
-            if job and (job.quantity != row["quantity"] or
-                        normalize_name(job.reference_name) != normalize_name(row["reference_name"])):
+            quantity_changed = "quantity" in row and (job and job.quantity != row["quantity"])
+            reference_changed = "reference_name" in row and (
+                job and normalize_name(job.reference_name) != normalize_name(row["reference_name"]))
+            if job and (quantity_changed or reference_changed):
                 remove_job(job, user, "SO re-uploaded with a different quantity or reference")
                 order.status = SalesOrder.PENDING
                 plans_reset += 1
@@ -210,7 +218,11 @@ def save_batch(filename, rows, user):
             batch_size=500,
         )
 
-    missing = {normalize_name(r["reference_name"]) for r in rows} - set(refs)
+    # NEW: only count missing references when the sheet has a reference column.
+    if rows and "reference_name" in rows[0]:
+        missing = {normalize_name(r["reference_name"]) for r in rows} - set(refs)
+    else:
+        missing = set()
     return batch, {
         "created": len(to_create),
         "overwritten": len(to_update),
@@ -238,47 +250,21 @@ class BatchViewSet(
                 skipped=Count("entries", filter=Q(entries__order__status=SalesOrder.SKIPPED)),
                 pending=Count("entries", filter=Q(entries__order__status=SalesOrder.PENDING)),
             )
-            .filter(total__gt=0)
+            .filter(total__gt=0, archived=False)  # hidden sheets are not listed
         )
 
     def destroy(self, request, *args, **kwargs):
-        batch = self.get_object()
-        try:
-            kept = self.perform_destroy(batch)
-        except ProtectedError:
-            return Response(
-                {"detail": "This sheet is in use and cannot be removed."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        return Response({"kept_plans": kept})
+        """
+        DELETE /api/batches/<id>/  ->  remove the sheet from the Planning batch list.
 
-    def perform_destroy(self, instance):
+        NOTHING is deleted: the sheet, its orders, every edit made in the Home
+        table and all saved job plans stay in the database. The sheet is only
+        marked as archived, so it no longer shows in the list.
         """
-        Delete one sheet. Saved job plans are NEVER deleted:
-          - an order that is also in another sheet simply stays in that sheet;
-          - an order with a saved plan that was only in this sheet is kept too
-            (its plan stays in the Job plans tab, under "Plans of deleted sheets");
-          - an order with no plan was only a row of this sheet, so it is deleted.
-        Returns how many saved plans were kept without a sheet. All or nothing.
-        """
-        kept = 0
-        with transaction.atomic():
-            entries = list(instance.entries.select_related("order__job"))
-            instance.entries.all().delete()  # the orders leave this sheet
-            for entry in entries:
-                order = entry.order
-                newest = BatchOrder.objects.filter(order=order).order_by("-batch_id").first()
-                if newest is not None:
-                    if order.batch_id == instance.id:
-                        # still in another sheet: point it at the newest one
-                        order.batch_id, order.position = newest.batch_id, newest.position
-                        order.save(update_fields=["batch", "position"])
-                elif getattr(order, "job", None) is not None:
-                    kept += 1  # keeps its plan; its sheet becomes empty (SET_NULL)
-                else:
-                    order.delete()  # a plain row of this sheet, nothing to keep
-            instance.delete()
-        return kept
+        batch = self.get_object()
+        batch.archived = True
+        batch.save(update_fields=["archived"])
+        return Response({"archived": True})
 
     @action(detail=False, methods=["post"], parser_classes=[MultiPartParser])
     def upload(self, request):
@@ -292,20 +278,54 @@ class BatchViewSet(
             return Response({"detail": "File is too large (maximum 10 MB)."}, status=400)
 
         try:
-            rows = parse_sales_orders(file)
+            parsed = parse_sales_orders(file)  # NEW: a ParsedSheet, not a plain list
         except SheetValidationError as e:  # must come before ExcelReadError
             return Response({"detail": str(e), "errors": e.errors, "error_count": e.total}, status=400)
         except ExcelReadError as e:
             return Response({"detail": str(e)}, status=400)
 
-        batch, counts = save_batch(file.name, rows, request.user)
+        batch, counts = save_batch(file.name, parsed.rows, request.user)
         batch = self.get_queryset().get(pk=batch.pk)
-        return Response({"batch": BatchSerializer(batch).data, **counts},
-                        status=status.HTTP_201_CREATED)
+        return Response(
+            {
+                "batch": BatchSerializer(batch).data,
+                **counts,
+                # NEW: tell the user what the sheet had and did not have
+                "columns_found": parsed.found_count,     # of the Planning Report's columns
+                "columns_total": parsed.core_count,
+                "missing_columns": parsed.missing,       # columns this sheet does not have
+                "ignored_columns": parsed.ignored,       # extra columns, not used
+                "cannot_plan": parsed.cannot_plan,       # missing columns that block planning
+                "skipped_other_departments": parsed.skipped_count,
+                "skipped_departments": parsed.skipped_departments,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=True, methods=["get"])
     def orders(self, request, pk=None):
-        """GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged)."""
+        """
+        GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged).
+        GET /api/batches/all/orders/  -> the orders of ALL uploaded sheets, in the
+        same order as the Home table (oldest sheet first). Removing a sheet from
+        the Planning batch list does not remove its orders from this list.
+        """
+        if pk == "all":
+            orders, seen = [], set()
+            entries = BatchOrder.objects.select_related("order__job").order_by(
+                "batch__uploaded_at", "batch_id", "position"
+            )
+            for entry in entries:
+                if entry.order_id in seen:
+                    continue  # an order that is in several sheets is listed once
+                seen.add(entry.order_id)
+                entry.order.position = len(orders) + 1  # the row number in the Home table
+                orders.append(entry.order)
+            data = SalesOrderSerializer(
+                orders, many=True, context={"refs": reference_lookup()}
+            ).data
+            return Response(data)
+
         batch = self.get_object()
         orders = []
         for entry in batch.entries.select_related("order__job").order_by("position"):
@@ -334,6 +354,22 @@ class SalesOrderViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         form = PlanSerializer(data=request.data)
         form.is_valid(raise_exception=True)
         machine, ups = form.validated_data["machine"], form.validated_data["ups"]
+
+        # NEW: a sheet may not have had these columns. Say so clearly.
+        if not order.reference_name.strip():
+            return Response(
+                {"detail": "This order has no reference (FG Description), so it cannot be planned. "
+                           "Upload a sheet that has the FG Description column.",
+                 "code": "no_reference"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if order.quantity < 1:
+            return Response(
+                {"detail": "This order has no quantity, so it cannot be planned. "
+                           "Upload a sheet that has the Quantity column.",
+                 "code": "no_quantity"},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         ref = reference_lookup().get(normalize_name(order.reference_name))
         if ref is None:

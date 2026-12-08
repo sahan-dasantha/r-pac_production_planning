@@ -1,29 +1,84 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import Login from "./pages/Login";
-import PlanOrders from "./pages/PlanOrders";
-import JobPlans from "./pages/JobPlans";
-import MainSheet from "./pages/MainSheet";
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "./Components/AppLayout";
 import ProtectedRoute from "./Components/ProtectedRoute"; // capital C, matches the folder name
+import { getDepartment } from "./Config/Departments";
+import ComingSoon from "./pages/ComingSoon";
+import DepartmentSelect from "./pages/DepartmentSelect";
 import Home from "./pages/Home";
+import MainSheet from "./pages/MainSheet";
+import Login from "./pages/Login";
+import References from "./pages/References";
+import JobPlans from "./pages/JobPlans";
+
+const offset = getDepartment("offset");
+
+// ---- Always start at the department list ----
+// sessionStorage is emptied when the browser tab is closed, so a missing flag
+// means "the planner was just opened". Read once, when the page loads.
+const STARTED_KEY = "planner.session-started";
+const FIRST_LOAD = (() => {
+  try {
+    const first = !sessionStorage.getItem(STARTED_KEY);
+    sessionStorage.setItem(STARTED_KEY, "1");
+    return first;
+  } catch {
+    return false; // storage is blocked: just open the address as it is
+  }
+})();
+
+/**
+ * On the first page of a browser session, whatever address was opened
+ * (a bookmark, the last page used, /offset ...) goes to the department list.
+ * After that, pages and refreshes work as normal.
+ */
+function StartAtDepartments({ children }) {
+  const { pathname } = useLocation();
+  const [pending, setPending] = useState(FIRST_LOAD);
+
+  // Once the department list is on screen, the start-up redirect is finished.
+  useEffect(() => {
+    if (pending && pathname === "/departments") setPending(false);
+  }, [pending, pathname]);
+
+  if (pending && pathname !== "/departments") {
+    return <Navigate to="/departments" replace />;
+  }
+  return children;
+}
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Home />} />
-        <Route path="plan" element={<PlanOrders />} />
-        <Route path="job-plans" element={<JobPlans />} />
-        <Route path="references" element={<MainSheet />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <StartAtDepartments>
+      <Routes>
+        {/* 1. The first page: choose a department (no login needed) */}
+        <Route path="/departments" element={<DepartmentSelect />} />
+        <Route path="/d/:slug" element={<ComingSoon />} />
+
+        {/* 2. The login page of one department, e.g. /login/offset */}
+        <Route path="/login/:slug" element={<Login />} />
+        {/* The old address (also used when a session expires) goes to the list */}
+        <Route path="/login" element={<Navigate to="/departments" replace />} />
+
+        {/* 3. OFF SET department: needs a login. Without one, the user is sent
+             to the OFFSET login page, and comes back here after signing in. */}
+        <Route
+          path="/offset"
+          element={
+            <ProtectedRoute department={offset}>
+              <AppLayout department={offset} />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Home />} />
+          <Route path="job-plans" element={<JobPlans />} />
+          <Route path="main-sheet" element={<MainSheet />} />
+          <Route path="references" element={<References />} />
+        </Route>
+
+        {/* Anything else (including "/") goes to the department list */}
+        <Route path="*" element={<Navigate to="/departments" replace />} />
+      </Routes>
+    </StartAtDepartments>
   );
 }

@@ -166,7 +166,7 @@ export default function OrderDetails({
   let statusText;
   let statusTone; // "idle" (grey dot), "ready" (green dot), "warn" (red dot)
   if (!ref) {
-    statusText = "Add this reference to the Main sheet first";
+    statusText = "Add this reference to the Database";
     statusTone = "warn";
   } else if (Object.keys(problems).length > 0) {
     statusText = "Choose a machine and check the UPs, colours and sides";
@@ -222,7 +222,7 @@ export default function OrderDetails({
       {/* ----- Reference missing from the Main sheet ----- */}
       {!ref && (
         <div className="missing-ref" role="alert">
-          <span>This reference is not in the Main sheet yet.</span>
+          <span>This reference is not in the Database.</span>
           <button type="button" onClick={onAddReference} disabled={busy}>
             Add reference
           </button>

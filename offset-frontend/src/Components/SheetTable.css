@@ -1,0 +1,467 @@
+/* =====================================================================
+   SHEET TABLE (src/Components/SheetTable.css)
+   The uploaded sheet shown as a table on the Home page.
+   Colours come from theme.css. The status colours have fallbacks, so this
+   file works wherever the component is placed.
+   ===================================================================== */
+
+/* The card around the whole table (same look as the other cards). */
+.sheet-table-card {
+  margin-top: 24px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+}
+
+/* Title and file name on the left, the search box on the right. */
+.sheet-table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.sheet-table-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.sheet-table-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sheet-table-head input[type="search"] {
+  width: min(320px, 100%);
+}
+
+.sheet-table-empty {
+  padding: 24px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* "ORDER saved." / "ORDER deleted." message above the table. */
+.sheet-table-notice {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--st-planned, #2f7d4f);
+  background: var(--st-planned-bg, #e4f3ea);
+  border-radius: 8px;
+}
+
+/* The table scrolls inside this box (sideways AND up/down), so a wide sheet
+   never makes the whole page scroll, and the heading row stays in view. */
+.sheet-table-scroll {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sheet-table {
+  border: none;
+  width: max-content; /* as wide as its columns need */
+  min-width: 100%;
+  /* Cell borders belong to the cells (not shared), so the row lines of the
+     frozen "No." column move with it. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sheet-table th,
+.sheet-table td {
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: nowrap; /* one line per cell; long text scrolls sideways */
+  vertical-align: middle; /* every cell of a row lines up the same way */
+}
+.sheet-table thead th {
+  position: sticky;
+  top: 0; /* stays at the top while scrolling down */
+  z-index: 1;
+}
+
+/* Numbers line up on the right with equal-width digits. */
+.sheet-table th.num,
+.sheet-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A reference (FG Description) that is not in the Main sheet yet. */
+.sheet-table td.ref-missing {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Plan status: a small coloured word. */
+.st-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--gold-wash);
+  color: var(--muted);
+}
+.st-tag.planned {
+  background: var(--st-planned-bg, #e4f3ea);
+  color: var(--st-planned, #2f7d4f);
+}
+.st-tag.skipped {
+  background: var(--st-skipped-bg, #fbeed8);
+  color: var(--st-skipped, #b8741a);
+}
+
+/* Row count, hint and page buttons under the table. */
+.sheet-table-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sheet-table-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet-table-pager button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.sheet-table-note {
+  font-size: 12px;
+}
+
+/* =====================================================================
+   Clickable rows (click a row to highlight it)
+   ===================================================================== */
+.sheet-table tbody tr {
+  cursor: pointer;
+}
+
+/* Light highlight when the mouse is over a row. */
+.sheet-table tbody tr:hover td {
+  background: var(--gold-wash, #f7ecce);
+}
+
+/* The clicked row: stronger colour, plus a gold bar on its left edge. */
+.sheet-table tbody tr.selected td {
+  background: var(--gold-wash, #f7ecce);
+  font-weight: 600;
+}
+.sheet-table tbody tr.selected td:first-child {
+  box-shadow: inset 4px 0 0 var(--gold, #d4a72c);
+}
+
+/* A row ticked with its checkbox: the same colour as a hovered row. */
+.sheet-table tbody tr.ticked td {
+  background: var(--gold-wash, #f7ecce);
+}
+
+/* A reference missing from the Main sheet stays red, even in a marked row. */
+.sheet-table tbody tr.selected td.ref-missing,
+.sheet-table tbody tr.ticked td.ref-missing,
+.sheet-table tbody tr:hover td.ref-missing {
+  background: var(--danger-bg);
+}
+
+/* Keyboard focus (Tab key) */
+.sheet-table tbody tr:focus-visible {
+  outline: 2px solid var(--gold, #d4a72c);
+  outline-offset: -2px;
+}
+
+/* =====================================================================
+   The "No." column stays on the left while scrolling sideways,
+   so you can still see which row you are reading at the right-hand edge.
+   (The Actions column is NOT frozen: it scrolls with the other columns.)
+   ===================================================================== */
+
+/* The frozen cells in the body. They need a solid background, otherwise the
+   columns scrolling underneath would show through. */
+.sheet-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2; /* above the other body cells */
+  background: var(--surface, #fff);
+  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2); /* a soft edge on the right */
+}
+
+/* The "No." heading: frozen in BOTH directions (left and top), and above
+   every other heading and body cell. */
+.sheet-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* Hover, selected and ticked colours for the frozen cell. The colour is drawn
+   on top of a solid base, so it stays solid even if the theme colour is
+   see-through. */
+.sheet-table tbody tr:hover td:first-child,
+.sheet-table tbody tr.selected td:first-child,
+.sheet-table tbody tr.ticked td:first-child {
+  background:
+    linear-gradient(var(--gold-wash, #f7ecce), var(--gold-wash, #f7ecce)),
+    var(--surface, #fff);
+}
+
+/* The selected row keeps its gold bar, plus the soft right edge. */
+.sheet-table tbody tr.selected td:first-child {
+  box-shadow:
+    inset 4px 0 0 var(--gold, #d4a72c),
+    2px 0 4px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* =====================================================================
+   Row checkboxes (the number of the row sits next to its checkbox)
+   ===================================================================== */
+.sheet-rownum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0; /* some themes put a margin on every <label> */
+  cursor: pointer;
+}
+.sheet-rownum input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--gold, #d4a72c);
+}
+
+/* The bar above the table while rows are ticked. */
+.sheet-table-selbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--gold-wash, #f7ecce);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sheet-table-selbar .sheet-selbar-spacer {
+  flex: 1;
+}
+.sheet-table-selbar button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.sheet-table-selbar .sheet-link-btn {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sheet-table-selbar .sheet-selbar-delete {
+  font-weight: 600;
+  color: #fff;
+  background: var(--danger, #b3261e);
+  border-color: var(--danger, #b3261e);
+}
+.sheet-table-selbar .sheet-selbar-delete:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* =====================================================================
+   Edit / Delete buttons (the Actions column scrolls with the table)
+   ===================================================================== */
+/* NOTE: the class is called "sheet-actions-col" (not "actions") on purpose: the
+   app's other tables probably have a rule for ".actions" (for example flex
+   layout or extra margins), which made the heading and the buttons sit lower
+   than the rest of the row. Every class of this file starts with "sheet-" so
+   that no other stylesheet can touch it by accident. */
+.sheet-table th.sheet-actions-col,
+.sheet-table td.sheet-actions-col {
+  display: table-cell; /* a real cell: it always fills the whole row height */
+  text-align: center;
+  margin: 0;
+}
+.sheet-table td.sheet-actions-col {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* Two small buttons side by side, the same height in every row. */
+.sheet-row-btn {
+  margin: 0; /* some themes put a margin on every <button> */
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.sheet-row-btn + .sheet-row-btn {
+  margin-left: 6px;
+}
+.sheet-row-btn-danger {
+  color: var(--danger, #b3261e);
+  border-color: var(--danger, #b3261e);
+}
+.sheet-row-btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg, #fde8e6);
+}
+
+/* =====================================================================
+   The edit form: a dialog over a dark backdrop
+   ===================================================================== */
+.sheet-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100; /* above the frozen table cells */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(30, 22, 8, 0.45);
+}
+.sheet-modal {
+  width: min(620px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 20px 24px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold, #d4a72c);
+  border-radius: 12px;
+}
+.sheet-modal h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.sheet-modal-sub {
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sheet-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 16px;
+}
+.sheet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.sheet-field > span:first-child {
+  color: var(--muted);
+  font-weight: 600;
+}
+.sheet-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.sheet-field-error {
+  color: var(--danger);
+  font-size: 12px;
+}
+.sheet-modal .error {
+  margin-top: 12px;
+}
+.sheet-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* =====================================================================
+   Actions column and row checkboxes: PROTECTED against other stylesheets
+
+   The rules above style these cells by class name. If another stylesheet of
+   the app also styles tables, buttons or the last column (for example
+   "td:last-child", ".actions" or "button"), its rules can win and break the
+   layout: the heading cell gets shorter than the row, it stops sticking at the
+   top when you scroll down, and the buttons become large.
+
+   So these rules pick the cells by POSITION (last column / first column),
+   start from ".sheet-table-card" (more specific than a normal rule) and use
+   !important. They do not depend on class names.
+   ===================================================================== */
+
+/* The "Actions" heading: a real table cell that fills the whole heading row,
+   is centred, and stays at the top when you scroll down like the other headings. */
+.sheet-table-card .sheet-table thead tr > th:last-child {
+  display: table-cell !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 1 !important;
+  float: none !important;
+  height: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  text-align: center !important;
+}
+
+/* The cells under it: real table cells, centred, with the buttons in one line. */
+.sheet-table-card .sheet-table tbody tr > td:last-child {
+  display: table-cell !important;
+  position: static !important;
+  float: none !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 4px 12px !important;
+  transform: none !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+
+/* The Edit / Delete buttons: small, equal size, no extra margins. */
+.sheet-table-card .sheet-table tbody tr > td:last-child button {
+  display: inline-block !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 3px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
+  vertical-align: middle !important;
+  transform: none !important;
+}
+.sheet-table-card .sheet-table tbody tr > td:last-child button + button {
+  margin-left: 6px !important;
+}
+
+/* The checkbox next to the row number: both on one line, centred. */
+.sheet-table-card .sheet-table th:first-child label,
+.sheet-table-card .sheet-table td:first-child label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.sheet-table-card .sheet-table th:first-child input[type="checkbox"],
+.sheet-table-card .sheet-table td:first-child input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0 !important;
+  vertical-align: middle;
+}
