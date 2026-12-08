@@ -698,7 +698,7 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
                         {c.label}
                       </th>
                     ))}
-                    <th className="sheet-actions-col">Actions</th>
+                    <th className="sheet-actions-col"> </th>
                   </tr>
                 </thead>
                 <tbody>
