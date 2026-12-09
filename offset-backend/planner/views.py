@@ -255,13 +255,46 @@ class BatchViewSet(
 
     def destroy(self, request, *args, **kwargs):
         """
-        DELETE /api/batches/<id>/  ->  remove the sheet from the Planning batch list.
+        DELETE /api/batches/<id>/?mode=sheet   (the default)
+            Only the sheet is removed from the Planning batch list. NOTHING is
+            deleted: its orders, every edit made in the Home table and all saved
+            job plans stay in the database (the sheet is marked as archived).
 
-        NOTHING is deleted: the sheet, its orders, every edit made in the Home
-        table and all saved job plans stay in the database. The sheet is only
-        marked as archived, so it no longer shows in the list.
+        DELETE /api/batches/<id>/?mode=all
+            ONLY this sheet is deleted, with its rows in the Home table. The other
+            uploaded sheets are not touched. A row that is also in another sheet
+            (the same work ticket number was uploaded twice) stays in the table,
+            because that other sheet still has it. An order with a saved job plan
+            is kept for the plan (it shows on the Job plans tab under "Plans of
+            deleted sheets").
+            Returns {"deleted_rows": N, "shared_rows": S, "kept_plans": M}.
         """
         batch = self.get_object()
+        mode = request.query_params.get("mode", "sheet")
+
+        if mode == "all":
+            from .report import remove_from_sheet  # here, to avoid a circular import
+
+            backfill_entries()
+            removed = shared = kept = 0
+            with transaction.atomic():
+                for entry in list(batch.entries.select_related("order")):
+                    also_elsewhere = (
+                        BatchOrder.objects.filter(order_id=entry.order_id)
+                        .exclude(batch_id=batch.id).exists()
+                    )
+                    # takes the order out of THIS sheet only (see remove_from_sheet)
+                    if remove_from_sheet(entry, batch.id):
+                        kept += 1
+                    if also_elsewhere:
+                        shared += 1
+                    else:
+                        removed += 1
+                batch.delete()
+            return Response(
+                {"deleted_rows": removed, "shared_rows": shared, "kept_plans": kept}
+            )
+
         batch.archived = True
         batch.save(update_fields=["archived"])
         return Response({"archived": True})
@@ -304,7 +337,27 @@ class BatchViewSet(
 
     @action(detail=True, methods=["get"])
     def orders(self, request, pk=None):
-        """GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged)."""
+        """
+        GET /api/batches/<id>/orders/ -> EVERY order of the batch (not paged).
+        GET /api/batches/all/orders/  -> the orders of ALL uploaded sheets, in the
+        same order as the Home table (oldest sheet first). Removing a sheet from
+        the Planning batch list does not remove its orders from this list.
+        """
+        if pk == "all":
+            orders, seen = [], set()
+            # In the order the rows were added (the same order as the Home table).
+            entries = BatchOrder.objects.select_related("order__job").order_by("id")
+            for entry in entries:
+                if entry.order_id in seen:
+                    continue  # an order that is in several sheets is listed once
+                seen.add(entry.order_id)
+                entry.order.position = len(orders) + 1  # the row number in the Home table
+                orders.append(entry.order)
+            data = SalesOrderSerializer(
+                orders, many=True, context={"refs": reference_lookup()}
+            ).data
+            return Response(data)
+
         batch = self.get_object()
         orders = []
         for entry in batch.entries.select_related("order__job").order_by("position"):

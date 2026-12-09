@@ -15,9 +15,14 @@ export const uploadBatch = (file) => {
 // { id, filename, uploaded_at, uploaded_by, total, planned, skipped, pending }
 export const listBatches = () => api.get("/batches/").then((r) => r.data);
 
-// DELETE /api/batches/<id>/ -> remove one uploaded sheet (batch).
-// Its orders (and their plans) are removed with it. Returns nothing (204).
-export const deleteBatch = (id) => api.delete(`/batches/${id}/`);
+// DELETE /api/batches/<id>/?mode=sheet|all -> remove one uploaded sheet (batch).
+//   mode "sheet" (default): only the sheet leaves the Planning batch list;
+//                           its rows stay in the Home table.
+//   mode "all":             the sheet AND its rows in the Home table are deleted
+//                           (saved job plans are kept).
+// Returns { archived: true } or { deleted_rows, kept_plans }.
+export const deleteBatch = (id, mode = "sheet") =>
+  api.delete(`/batches/${id}/`, { params: { mode } }).then((r) => r.data);
 
 // GET /api/batches/<id>/orders/ -> EVERY order of the batch in one list.
 // Each order carries its Main sheet values (reference, or null if missing)
@@ -90,6 +95,11 @@ export const updateSheetRow = (batchId, orderId, changes) =>
   api
     .patch(`/batches/${batchId}/rows/${orderId}/`, changes)
     .then((r) => r.data);
+
+// POST /api/batches/all/rows/ {so_number, reference_name, quantity, ...}
+// -> add one new work ticket by hand (bottom of the Home table). Returns { row }.
+export const addSheetRow = (fields) =>
+  api.post("/batches/all/rows/", fields).then((r) => r.data);
 
 // DELETE /api/batches/<id>/rows/<order_id>/ -> remove one order from the sheet
 export const deleteSheetRow = (batchId, orderId) =>

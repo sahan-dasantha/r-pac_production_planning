@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .report import (
-    AllSheetRowsDeleteView, AllSheetRowView, AllSheetsReportView,
+    AddWorkTicketView, AllSheetRowsDeleteView, AllSheetRowView, AllSheetsReportView,
     BatchReportView, SheetRowView, SheetRowsDeleteView,
 )
 from .views import (
@@ -21,6 +21,7 @@ urlpatterns = router.urls + [
     # above the "<int:pk>" addresses below; "all" is not a number, so they
     # never clash with them.
     path("batches/all/report/", AllSheetsReportView.as_view()),
+    path("batches/all/rows/", AddWorkTicketView.as_view()),
     path("batches/all/rows/delete/", AllSheetRowsDeleteView.as_view()),
     path("batches/all/rows/<int:order_id>/", AllSheetRowView.as_view()),
     # The uploaded sheet as a table, for the Home page

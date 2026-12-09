@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  listBatches,
-  listBatchOrders,
-  planOrder,
-  resetOrder,
-  skipOrder,
-} from "../api/jobs";
+import { listBatchOrders, planOrder, resetOrder, skipOrder } from "../api/jobs";
 import { getMachines } from "../api/references";
 import BatchCompleteDialog from "../Components/BatchCompleteDialog";
 import OrderDetails from "../Components/OrderDetails";
@@ -14,16 +8,16 @@ import OrderList from "../Components/OrderList";
 import ReferenceModal from "../Components/ReferenceModal";
 import { OFFSET } from "../Config/Departments";
 import { errorMessage } from "../utils/errors";
-import {
-  getSelectedBatch,
-  getSelectedOrder,
-  saveSelectedBatch,
-  saveSelectedOrder,
-} from "../utils/selectedBatch";
+import { getSelectedOrder, saveSelectedOrder } from "../utils/selectedBatch";
 import "./Home.css";
 
+// This tab works on the table of the Home tab: the orders of ALL the uploaded
+// sheets, in the same order. It does not depend on one sheet, so removing a
+// sheet from the Planning batch list on Home never empties this tab.
+const ALL = "all";
+
 // ---------------------------------------------------------------------
-// Small pure helpers (no React). `orders` is always in sheet order.
+// Small pure helpers (no React). `orders` is always in table order.
 // ---------------------------------------------------------------------
 
 // The order to show first: the first pending one, or the very first.
@@ -52,9 +46,9 @@ const todayText = () =>
   });
 
 /**
- * The "Plan orders" tab: go through the SO numbers of one sheet and plan each
- * one (machine, UPs, colours, sides). Uploading and deleting sheets happens on
- * the Home tab; here you only pick which sheet to work on.
+ * The "Plan orders" tab: go through the SO numbers of the Home table and plan
+ * each one (machine, UPs, colours, sides). Uploading sheets happens on the
+ * Home tab.
  */
 export default function JobPlans() {
   const navigate = useNavigate(); // moves to another tab
@@ -68,8 +62,6 @@ export default function JobPlans() {
 
   // ---------- Data ----------
   const [machines, setMachines] = useState([]);
-  const [batches, setBatches] = useState([]);
-  const [batchId, setBatchId] = useState(null);
   const [orders, setOrders] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,7 +73,7 @@ export default function JobPlans() {
   const [addingReference, setAddingReference] = useState(false);
   const [complete, setComplete] = useState(false);
 
-  // ---------- Load the batches and machines once ----------
+  // ---------- Load the orders of the Home table and the machines ----------
   useEffect(() => {
     let cancelled = false;
     let timer;
@@ -89,15 +81,15 @@ export default function JobPlans() {
     // If the server is not ready yet (or the first request fails), try again
     // a little later instead of staying empty.
     function load(attempt) {
-      Promise.all([listBatches(), getMachines()])
+      Promise.all([listBatchOrders(ALL), getMachines()])
         .then(([list, machineList]) => {
           if (cancelled) return;
-          setBatches(list);
+          setOrders(list);
           setMachines(machineList);
-          // The sheet chosen last time (on Home or Job plans), else the newest upload.
-          const saved = getSelectedBatch();
-          const start = list.find((b) => String(b.id) === saved) ?? list[0];
-          setBatchId(start?.id ?? null);
+          // The order that was open last time, else the first pending one.
+          const savedOrder = getSelectedOrder(ALL);
+          const back = list.find((o) => String(o.id) === savedOrder);
+          setSelectedId(back ? back.id : firstToShow(list));
           setLoadError("");
           setLoading(false);
         })
@@ -118,58 +110,13 @@ export default function JobPlans() {
     };
   }, []);
 
-  // ---------- Load the orders whenever the batch changes ----------
-  useEffect(() => {
-    if (batchId === null) return;
-    let cancelled = false; // ignore a late answer if the user already moved on
-    setLoading(true);
-    listBatchOrders(batchId)
-      .then((list) => {
-        if (cancelled) return;
-        setOrders(list);
-        // The order that was open last time in this sheet, else the first pending one.
-        const savedOrder = getSelectedOrder(batchId);
-        const back = list.find((o) => String(o.id) === savedOrder);
-        setSelectedId(back ? back.id : firstToShow(list));
-        setLoadError("");
-      })
-      .catch(() => {
-        if (!cancelled)
-          setLoadError("Could not load the orders of this batch.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [batchId]);
-
   const selected = orders.find((o) => o.id === selectedId) ?? null;
   const selectedIndex = orders.findIndex((o) => o.id === selectedId);
-
-  // ---------- The user picked another sheet in the drop-down ----------
-  function handleBatchChange(value) {
-    const id =
-      value === "" || value === null || value === undefined
-        ? null
-        : Number(value);
-    if (id === batchId) return;
-    setBatchId(id);
-    if (id !== null) saveSelectedBatch(id); // the Home and Job plans tabs follow this choice
-    // Clear everything that belonged to the old sheet. The orders of the new
-    // sheet load by themselves (see the effect above).
-    setOrders([]);
-    setSelectedId(null);
-    setActionError("");
-    setAddingReference(false);
-    setComplete(false);
-  }
 
   // ---------- Moving between orders ----------
   function select(id) {
     setSelectedId(id);
-    if (batchId !== null) saveSelectedOrder(batchId, id); // reopen here next time
+    saveSelectedOrder(ALL, id); // reopen here next time
     setActionError("");
   }
 
@@ -242,7 +189,7 @@ export default function JobPlans() {
   async function handleReferenceSaved() {
     setAddingReference(false);
     try {
-      setOrders(await listBatchOrders(batchId));
+      setOrders(await listBatchOrders(ALL));
     } catch {
       setLoadError(
         "The reference was saved, but the orders could not be reloaded. Refresh the page.",
@@ -257,26 +204,13 @@ export default function JobPlans() {
     <div className="home">
       <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{today}</p>
 
-      {/* Which sheet to work on. Uploading and deleting sheets is on the Home tab. */}
+      {/* Where the orders come from. Uploading sheets is on the Home tab. */}
       <div className="sheet-picker">
-        <label htmlFor="sheet-select">Sheet</label>
-        <select
-          id="sheet-select"
-          value={batchId ?? ""}
-          onChange={(e) => handleBatchChange(e.target.value)}
-          disabled={batches.length === 0}
-        >
-          {batches.length === 0 && (
-            <option value="">No sheets uploaded yet</option>
-          )}
-          {batches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.filename} · {new Date(b.uploaded_at).toLocaleDateString()} ·{" "}
-              {b.total} orders
-            </option>
-          ))}
-        </select>
-        {!loading && batches.length === 0 && (
+        <span>
+          All uploaded sheets (the Home table) ·{" "}
+          {orders.length.toLocaleString("en-US")} orders
+        </span>
+        {!loading && orders.length === 0 && (
           <Link to={OFFSET}>Upload a sheet on Home</Link>
         )}
       </div>
@@ -315,9 +249,7 @@ export default function JobPlans() {
           <div className="detail-placeholder">
             {loading
               ? "Loading..."
-              : batchId !== null && orders.length === 0
-                ? "This sheet has no orders left. They were moved to a newer upload of the same orders. Delete the sheet on the Home tab if you no longer need it."
-                : "Upload a sheet on the Home tab, then pick an order to see its details here."}
+              : "Upload a sheet on the Home tab, then pick an order to see its details here."}
           </div>
         )}
       </div>

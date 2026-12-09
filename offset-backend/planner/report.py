@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .excel import IDENTIFIER, SHEET_COLUMNS, convert_cell, normalize_name
+from .excel import COMPULSORY_CELLS, IDENTIFIER, SHEET_COLUMNS, convert_cell, normalize_name
 from .models import BatchOrder, SalesOrder, UploadBatch
 from .views import backfill_entries, reference_lookup, remove_job
 
@@ -320,9 +320,9 @@ class AllSheetsReportView(APIView):
         refs = reference_lookup()
 
         rows, seen = [], set()
-        entries = BatchOrder.objects.select_related("order").order_by(
-            "batch__uploaded_at", "batch_id", "position"
-        )
+        # In the order the rows were added: a new upload, or a work ticket typed
+        # in by hand, always lands at the bottom.
+        entries = BatchOrder.objects.select_related("order").order_by("id")
         for entry in entries:
             if entry.order_id in seen:
                 continue
@@ -336,8 +336,86 @@ class AllSheetsReportView(APIView):
             "batch": {"id": "all", "filename": "All uploaded sheets", "uploaded_at": None},
             "total": len(rows),
             "columns": columns,
+            # every column of the Planning Report, for the "Add new work ticket" form
+            "all_columns": [
+                {"key": c.key, "label": c.label, "kind": c.kind} for c in SHEET_COLUMNS
+            ],
             "rows": rows,
         })
+
+
+# The work tickets typed in by hand are kept in one hidden sheet of their own.
+MANUAL_SHEET_NAME = "Manually added work tickets"
+
+
+class AddWorkTicketView(APIView):
+    """
+    POST /api/batches/all/rows/   {"so_number": "...", "reference_name": "...", ...}
+
+    Add ONE new work ticket (a row) by hand. It gets the same checks as a cell of
+    an uploaded sheet (convert_cell in excel.py). Work ticket number, FG
+    Description and Quantity are compulsory, like in an uploaded sheet. The new
+    row goes to the bottom of the Home table and appears in the Sales orders of
+    the Job Plans tab (pending, ready to be planned).
+
+    -> 201 {"row": {...}}      or 400 {"detail": "...", "errors": {key: message}}
+    """
+
+    def post(self, request):
+        data = request.data
+        if not hasattr(data, "items"):
+            return Response({"detail": "Send the new work ticket as an object."}, status=400)
+
+        clean, errors = {}, {}
+        for column in SHEET_COLUMNS:
+            # Only what was sent. The compulsory columns are always checked.
+            if column.key not in data and column.key not in COMPULSORY_CELLS:
+                continue
+            value, problem = convert_cell(column, data.get(column.key, ""))
+            if problem:
+                errors[column.key] = f"{column.label} {problem}"
+            else:
+                clean[column.key] = value
+
+        # Hold/Unhold is only "", Hold or Unhold (any capitals).
+        if "hold_status" in clean:
+            hold = HOLD_CHOICES.get(clean["hold_status"].strip().casefold())
+            if hold is None:
+                errors["hold_status"] = "Hold/Unhold must be empty, Hold or Unhold"
+            else:
+                clean["hold_status"] = hold
+
+        so_number = clean.get(IDENTIFIER)
+        if so_number and SalesOrder.objects.filter(so_number__iexact=so_number).exists():
+            errors[IDENTIFIER] = "This work ticket number already exists."
+
+        if errors:
+            return Response(
+                {"detail": "Some values are not valid.", "errors": errors}, status=400
+            )
+
+        clean.setdefault("department", "OFFSET")  # this planner is the Offset department's
+        clean.pop(IDENTIFIER)
+
+        with transaction.atomic():
+            backfill_entries()
+            batch = UploadBatch.objects.filter(filename=MANUAL_SHEET_NAME, archived=True).first()
+            if batch is None:
+                batch = UploadBatch.objects.create(
+                    filename=MANUAL_SHEET_NAME, archived=True,
+                    uploaded_by=request.user if request.user.is_authenticated else None,
+                )
+            last = (
+                BatchOrder.objects.filter(batch=batch).order_by("-position")
+                .values_list("position", flat=True).first()
+            ) or 0
+            order = SalesOrder.objects.create(
+                so_number=so_number, batch=batch, position=last + 1,
+                status=SalesOrder.PENDING, **clean,
+            )
+            BatchOrder.objects.create(batch=batch, order=order, position=last + 1)
+
+        return Response({"row": make_row(order, 0, reference_lookup())}, status=201)
 
 
 class AllSheetRowView(APIView):

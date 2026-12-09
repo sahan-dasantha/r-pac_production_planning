@@ -59,6 +59,7 @@ export default function Home() {
   const [problems, setProblems] = useState(null);
   const [uploadNote, setUploadNote] = useState("");
   const [deletingBatch, setDeletingBatch] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false); // the "what to delete?" question
 
   // ---------- Load the sheets once ----------
   useEffect(() => {
@@ -210,26 +211,25 @@ export default function Home() {
     setProblems(null);
   }
 
-  // ---------- Remove the selected Excel sheet (batch) from the list ----------
-  // Nothing is deleted: the server only hides the sheet. Its orders, the edits
-  // made in the table and all saved job plans stay in the database.
-  async function handleDeleteBatch() {
+  // ---------- Remove the selected Excel sheet (batch) ----------
+  // The "Delete the Excel sheet" button opens a question with two choices:
+  //   "sheet" - only the sheet leaves the Planning batch list (its rows stay)
+  //   "all"   - the sheet AND its rows in the Home table are deleted
+  // Saved job plans are kept in both cases.
+  function handleDeleteBatch() {
     if (batchId === null || deletingBatch) return;
+    setRemoveOpen(true);
+  }
 
-    const current = batches.find((b) => b.id === batchId);
-    const label = current?.filename ?? current?.name ?? "this sheet";
-
-    const ok = window.confirm(
-      `Remove "${label}" from the Planning batch list? The table below, its orders and your edits are kept. Only the dropdown entry is removed.`,
-    );
-    if (!ok) return;
+  async function removeSheet(mode) {
+    if (batchId === null || deletingBatch) return;
 
     setDeletingBatch(true);
     setUploadError("");
     setProblems(null);
     setUploadNote("");
     try {
-      await deleteBatch(batchId);
+      const res = await deleteBatch(batchId, mode);
       const list = await listBatches();
       setBatches(list);
       if (list.length > 0) {
@@ -238,11 +238,31 @@ export default function Home() {
       } else {
         setBatchId(null);
       }
-      setUploadNote(
-        "Sheet removed from the Planning batch list. Its rows stay in the table below.",
-      );
+
+      if (mode === "all") {
+        // The rows are gone: load the table again.
+        setTableVersion((v) => v + 1);
+        const rows = res?.deleted_rows ?? 0;
+        const shared = res?.shared_rows ?? 0;
+        const kept = res?.kept_plans ?? 0;
+        setUploadNote(
+          `Sheet and its ${plural(rows, "table row")} deleted.` +
+            (shared > 0
+              ? ` ${plural(shared, "row")} stayed because ${shared === 1 ? "it is" : "they are"} also in another uploaded sheet.`
+              : "") +
+            (kept > 0
+              ? ` ${plural(kept, "saved job plan")} kept: find ${kept === 1 ? "it" : "them"} on the Main Sheet tab under "Plans of deleted sheets".`
+              : ""),
+        );
+      } else {
+        setUploadNote(
+          "Sheet removed from the Planning batch list. Its rows stay in the table below.",
+        );
+      }
+      setRemoveOpen(false);
     } catch (err) {
       setUploadError(errorMessage(err, "Could not remove the sheet"));
+      setRemoveOpen(false);
     } finally {
       setDeletingBatch(false);
     }
@@ -306,7 +326,7 @@ export default function Home() {
               {current.skipped.toLocaleString("en-US")} skipped
             </div>
           </div>
-          <button type="button" onClick={() => navigate(`${OFFSET}/plan`)}>
+          <button type="button" onClick={() => navigate(`${OFFSET}/job-plans`)}>
             Plan orders
           </button>
         </section>
@@ -325,6 +345,73 @@ export default function Home() {
         refreshKey={tableVersion}
         onChanged={handleRowsChanged}
       />
+
+      {/* The question shown by "Delete the Excel sheet" */}
+      {removeOpen && (
+        <div
+          className="sheet-modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !deletingBatch)
+              setRemoveOpen(false);
+          }}
+        >
+          <div
+            className="sheet-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Delete the Excel sheet"
+          >
+            <h3>Delete the Excel sheet</h3>
+            <p className="sheet-modal-sub">
+              {current?.filename ?? "This sheet"} · what do you want to delete?
+            </p>
+
+            <div style={{ display: "grid", gap: 12, margin: "16px 0" }}>
+              <button
+                type="button"
+                className="secondary"
+                style={{ textAlign: "left" }}
+                disabled={deletingBatch}
+                onClick={() => removeSheet("sheet")}
+              >
+                <strong>1. Only the Excel sheet</strong>
+                <br />
+                <span className="hint">
+                  It leaves the Planning batch list. The rows stay in the Home
+                  table.
+                </span>
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                style={{ textAlign: "left" }}
+                disabled={deletingBatch}
+                onClick={() => removeSheet("all")}
+              >
+                <strong>2. The sheet and its table rows</strong>
+                <br />
+                <span className="hint">
+                  Only this sheet and its rows are deleted from the Home table.
+                  Other sheets are not touched, and rows that are also in
+                  another sheet stay. Saved job plans are kept. This cannot be
+                  undone.
+                </span>
+              </button>
+            </div>
+
+            <div className="sheet-modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setRemoveOpen(false)}
+                disabled={deletingBatch}
+              >
+                {deletingBatch ? "Working..." : "Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
