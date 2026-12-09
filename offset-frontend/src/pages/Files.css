@@ -15,7 +15,7 @@
 
 /* The popup is wider than the other popups because it holds a table. */
 .modal.files-modal {
-  width: min(1100px, 100%);
+  width: min(1500px, 100%);
 }
 .files-modal .page-sub {
   margin: 0 0 8px;

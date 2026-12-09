@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
 import { downloadDayExcel, getDayJobs, listDays } from "../api/files";
+import { isoToDisplay } from "../utils/dates";
 import { errorMessage } from "../utils/errors";
 import "./MainSheet.css"; // .page-head and .table-scroll
 import "./Files.css";
 
 const plural = (n, word) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+// 1563 -> "1,563" (same as the Job plans tab)
+const fmt = (n) => n.toLocaleString("en-US");
+
+// Same, but an empty cell when the value does not exist (FG and Balance).
+const fmtOrBlank = (n) =>
+  n === null || n === undefined || n === ""
+    ? ""
+    : Number(n).toLocaleString("en-US");
 
 // "2026-12-08" -> "Tuesday, 8 December 2026". The parts are read by hand,
 // because new Date("2026-12-08") is UTC and can show the day before.
@@ -202,33 +212,65 @@ function DayJobsDialog({ date, onClose, onDownload, downloading }) {
             <table className="files-jobs">
               <thead>
                 <tr>
+                  <th>Last updated date</th>
+                  <th>Current Stage</th>
+                  <th>Docket Stage</th>
                   <th>SO Number</th>
-                  <th>Reference</th>
-                  <th>Customer</th>
+                  <th>Order Type</th>
                   <th className="num">Quantity</th>
-                  <th className="num">UPs</th>
-                  <th className="num">Colours</th>
-                  <th className="num">Sides</th>
-                  <th className="num">Total clicks</th>
+                  <th className="num">FG</th>
+                  <th className="num">Balance</th>
+                  <th className="num">NOC</th>
+                  <th>References</th>
+                  <th>Customer</th>
+                  <th>Order Place date</th>
+                  <th className="num">Value</th>
+                  <th className="num">Impression</th>
+                  <th className="num">Total Impression</th>
+                  <th className="num">UP Plan</th>
+                  <th className="num">No of Colours</th>
+                  <th className="num">No of Sides</th>
+                  <th className="num">Total Clicks</th>
                   <th>Machine</th>
+                  <th>Hold/Unhold</th>
                 </tr>
               </thead>
               <tbody>
                 {data.jobs.map((j) => (
                   <tr key={j.id}>
-                    <td>{j.so_number}</td>
+                    <td>
+                      {j.updated_at
+                        ? new Date(j.updated_at).toLocaleDateString("en-GB")
+                        : ""}
+                    </td>
+                    <td>{j.current_stage ?? ""}</td>
+                    <td>{j.docket_stage ?? ""}</td>
+                    <td title={`Planned by ${j.created_by}`}>{j.so_number}</td>
+                    <td>{j.order_type}</td>
+                    <td className="num">{fmt(j.quantity)}</td>
+                    <td className="num">{fmtOrBlank(j.fg)}</td>
+                    <td className="num">{fmtOrBlank(j.balance)}</td>
+                    <td className="num">{fmt(j.noc)}</td>
                     <td className="ref">{j.reference_name}</td>
                     <td>{j.customer}</td>
-                    <td className="num">
-                      {j.quantity.toLocaleString("en-US")}
+                    <td>
+                      {j.order_place_date
+                        ? isoToDisplay(j.order_place_date)
+                        : ""}
                     </td>
-                    <td className="num">{j.ups}</td>
-                    <td className="num">{j.colours}</td>
-                    <td className="num">{j.sides}</td>
                     <td className="num">
-                      {j.total_clicks.toLocaleString("en-US")}
+                      {j.value.toLocaleString("en-US", {
+                        maximumFractionDigits: 2,
+                      })}
                     </td>
+                    <td className="num">{fmt(j.impressions)}</td>
+                    <td className="num">{fmt(j.total_impressions)}</td>
+                    <td className="num">{fmt(j.ups)}</td>
+                    <td className="num">{fmt(j.colours)}</td>
+                    <td className="num">{fmt(j.sides)}</td>
+                    <td className="num total">{fmt(j.total_clicks)}</td>
                     <td>{j.machine}</td>
+                    <td>{j.hold_status ?? ""}</td>
                   </tr>
                 ))}
               </tbody>
