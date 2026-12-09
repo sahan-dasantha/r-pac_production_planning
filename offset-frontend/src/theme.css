@@ -42,10 +42,46 @@
   --danger-bg: rgba(214, 80, 62, 0.14);
   --danger-solid: #b93a2b;
 
+  --glass: rgba(30, 26, 20, 0.78); /* login card */
+  --overlay: rgba(0, 0, 0, 0.7); /* popup backdrop */
+
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 
   --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "Newsreader", Georgia, "Times New Roman", serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #fbf6e6;
+  --surface: #fffefa;
+  --surface-2: #f6efd8;
+  --line: #e6d9b0;
+  --line-strong: #d3c391;
+
+  --text: #2b2112;
+  --muted: #6b5a3c;
+
+  --gold: #d4a72c;
+  --gold-hover: #e2b93d;
+  --gold-text: #8c6a0f;
+  --gold-deep: #b8860b;
+  --gold-tint: rgba(212, 167, 44, 0.22);
+  --gold-wash: rgba(212, 167, 44, 0.1);
+  --on-gold: #2b2112;
+
+  --ok: #2f7d4f;
+  --ok-bg: #e4f3ea;
+  --warn: #b8741a;
+  --warn-bg: #fbeed8;
+  --danger: #9b2c1f;
+  --danger-bg: #fbe9e4;
+  --danger-solid: #9b2c1f;
+
+  --shadow: 0 8px 24px rgba(43, 33, 18, 0.15);
+  --glass: rgba(255, 254, 250, 0.8);
+  --overlay: rgba(43, 33, 18, 0.55);
 }
 
 * {

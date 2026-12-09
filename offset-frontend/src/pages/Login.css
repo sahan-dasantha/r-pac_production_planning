@@ -238,6 +238,7 @@
     padding: 32px 24px;
     margin: 16px;
     border-radius: 14px;
+    background: var(--glass);
   }
   .brand-header h1 {
     font-size: 24px;
