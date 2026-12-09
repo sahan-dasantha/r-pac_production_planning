@@ -25,15 +25,15 @@ export default function DepartmentSelect() {
       <AppHeader />
 
       <main className="dept-page">
-        <h2>Choose your department</h2>
+        <h2>Choose your Department</h2>
         <p className="dept-sub">
           {user ? (
             <>
-              Signed in as <strong>{user.username}</strong>. Pick the department
+              Signed in as <strong>{user.username}</strong>. Pick the Department
               you want to work in.
             </>
           ) : (
-            "Pick the department you want to work in."
+            "Pick the Department you want to work in."
           )}
         </p>
 
@@ -47,7 +47,7 @@ export default function DepartmentSelect() {
             >
               <span className="dept-name">{d.name}</span>
               <span className="dept-desc">
-                {d.ready ? d.description : "This department is not set up yet."}
+                {d.ready ? d.description : "This Department is not set up yet."}
               </span>
               <span className="dept-foot">
                 <span className={`dept-tag ${d.ready ? "open" : "later"}`}>
