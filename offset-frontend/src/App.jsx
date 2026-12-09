@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "./Components/AppLayout";
 import ProtectedRoute from "./Components/ProtectedRoute"; // capital C, matches the folder name
-import { getDepartment } from "./Config/Departments";
+import { OFFSET, getDepartment } from "./Config/Departments";
 import ComingSoon from "./pages/ComingSoon";
 import DepartmentSelect from "./pages/DepartmentSelect";
+import Files from "./pages/Files";
 import Home from "./pages/Home";
 import MainSheet from "./pages/MainSheet";
 import Login from "./pages/Login";
@@ -71,9 +72,18 @@ export default function App() {
           }
         >
           <Route index element={<Home />} />
-          <Route path="job-plans" element={<JobPlans />} />
-          <Route path="main-sheet" element={<MainSheet />} />
+          {/* Plan orders: step through a sheet and plan each order */}
+          <Route path="plan" element={<JobPlans />} />
+          {/* Job plans: the table of saved plans (edit, delete, Excel) */}
+          <Route path="job-plans" element={<MainSheet />} />
+          {/* NEW: the planned jobs of each day (view, download) */}
+          <Route path="files" element={<Files />} />
           <Route path="references" element={<References />} />
+          {/* The old address of the Job plans table still works */}
+          <Route
+            path="main-sheet"
+            element={<Navigate to={`${OFFSET}/job-plans`} replace />}
+          />
         </Route>
 
         {/* Anything else (including "/") goes to the department list */}

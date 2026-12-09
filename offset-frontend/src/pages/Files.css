@@ -1,0 +1,42 @@
+/* =====================================================================
+   FILES TAB (src/pages/Files.css)
+   Only what is special to this page. The table, buttons, popup and colours
+   come from Dashboard.css, MainSheet.css (.page-head) and theme.css.
+   ===================================================================== */
+
+/* The View and Download columns hold one button each. */
+.files-table th:nth-child(2),
+.files-table th:nth-child(3),
+.files-table td:nth-child(2),
+.files-table td:nth-child(3) {
+  width: 140px;
+  white-space: nowrap;
+}
+
+/* The popup is wider than the other popups because it holds a table. */
+.modal.files-modal {
+  width: min(1100px, 100%);
+}
+.files-modal .page-sub {
+  margin: 0 0 8px;
+}
+
+.files-jobs td {
+  white-space: nowrap;
+}
+.files-jobs td.ref {
+  min-width: 240px;
+  white-space: normal; /* long reference names may wrap */
+  overflow-wrap: anywhere;
+}
+.files-jobs th.num,
+.files-jobs td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The table scrolls inside the popup, not the whole page. */
+.files-modal .table-scroll {
+  overflow: auto;
+  max-height: 55vh;
+}
