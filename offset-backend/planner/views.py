@@ -123,6 +123,22 @@ class ReferenceViewSet(viewsets.ModelViewSet):
                 reference=ref, changes=changes, changed_by=self.request.user
             )
 
+        # The Machine of the References tab is the "usual machine" of the Job Plans
+        # tab. When it changes, every saved job plan of this reference that was
+        # still using the OLD usual machine follows the change. A plan whose
+        # machine the planner chose differently is left as it is.
+        old_machine, new_machine = old["default_machine"], ref.default_machine
+        if old_machine and new_machine and old_machine != new_machine:
+            for job in ref.jobs.filter(machine=old_machine):
+                job.machine = new_machine
+                job.save()  # also refreshes the job's "last updated" time
+                log_job(
+                    job, "edited",
+                    {"machine": [old_machine, new_machine],
+                     "reason": "the machine of its reference was changed"},
+                    self.request.user,
+                )
+
     def destroy(self, request, *args, **kwargs):
         ref = self.get_object()
         count = ref.jobs.count()
