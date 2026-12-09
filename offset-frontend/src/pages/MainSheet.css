@@ -29,6 +29,19 @@
   max-width: 100%;
 }
 
+/* ---------- Month label (above each month's table) ---------- */
+.month-label {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 6px;
+  color: var(--gold-text);
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+
 /* ---------- Empty state ---------- */
 .empty-jobs {
   padding: 32px;

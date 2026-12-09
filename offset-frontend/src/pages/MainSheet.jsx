@@ -447,18 +447,8 @@ export default function Mainsheet() {
 
         return (
           <div key={month} style={{ marginBottom: "32px" }}>
-            <h3
-              style={{
-                margin: "0 0 12px 0",
-                padding: "8px 12px",
-                background: "#f5eedc",
-                borderLeft: "4px solid #c5a85b",
-                borderRadius: "4px",
-                color: "#333",
-              }}
-            >
-              {month}
-            </h3>
+            {/* The month label. Its look (theme colours) is .month-label in MainSheet.css */}
+            <h3 className="month-label">{month}</h3>
 
             <div className="table-scroll">
               <table className="jobs-table">
