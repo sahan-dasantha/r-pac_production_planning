@@ -9,21 +9,20 @@
    |  search, progress) |   Previous / Skip / Next)                |
    +--------------------+------------------------------------------+
 
-   Shared colours come from theme.css. The dark panel and the three order
-   status colours are defined once, in the variables on .home below.
+   Shared colours come from theme.css. The raised breakdown panel and the
+   three order status colours are mapped once, in the variables below.
    ===================================================================== */
 .home {
-  --panel: #2b2112; /* dark breakdown panel */
-  --tile: #382c19; /* boxes inside the dark panel */
-  --tile-line: #4c3c20;
-  --tile-text: #cdbb8e;
-  --cream: #fbf6e6;
+  --panel: var(--surface-2); /* breakdown panel */
+  --tile: var(--bg); /* boxes inside the panel */
+  --tile-line: var(--line-strong);
+  --tile-text: var(--muted);
 
-  --st-pending: #b9ac87; /* grey: not planned yet */
-  --st-planned: #2f7d4f; /* green: planned */
-  --st-planned-bg: #e4f3ea;
-  --st-skipped: #b8741a; /* amber: skipped */
-  --st-skipped-bg: #fbeed8;
+  --st-pending: #6f6650; /* grey: not planned yet */
+  --st-planned: var(--ok); /* green: planned */
+  --st-planned-bg: var(--ok-bg);
+  --st-skipped: var(--warn); /* amber: skipped */
+  --st-skipped-bg: var(--warn-bg);
 }
 
 /* ---------------------------------------------------------------------
@@ -34,7 +33,7 @@
   padding: 16px 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
+  border-top: 3px solid var(--gold);
   border-radius: 12px;
 }
 .upload-bar {
@@ -55,6 +54,7 @@
 .upload-batch label {
   display: block;
   margin-bottom: 4px;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
 }
@@ -76,7 +76,7 @@
 /* The list of problems found in a rejected sheet. */
 .problems {
   margin-top: 12px;
-  border: 1px solid var(--danger);
+  border: 1px solid var(--danger-solid);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -139,7 +139,7 @@
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
+  border-top: 3px solid var(--gold);
   border-radius: 12px;
 }
 
@@ -161,7 +161,8 @@
   height: 8px;
   margin: 6px 0 12px;
   overflow: hidden;
-  background: var(--gold-tint);
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 999px;
 }
 .progress-bar span {
@@ -186,19 +187,22 @@
 .chips button:hover:not(:disabled) {
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
-  color: var(--umber);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 .chips button:hover:not(:disabled) {
   background: var(--gold-tint);
+  color: var(--text);
 }
 .chips button[aria-pressed="true"],
 .chips button[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--gold);
   border-color: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
 }
 
 /* The scrolling box with the numbered SO numbers. */
@@ -230,7 +234,7 @@
   border-bottom: 1px solid var(--line);
   border-left: 4px solid var(--st-pending);
   border-radius: 0;
-  color: var(--umber);
+  color: var(--text);
   font-weight: 400;
   font-size: 14px;
   text-align: left;
@@ -280,7 +284,7 @@
   color: var(--st-skipped);
 }
 .tag.pending {
-  background: var(--gold-wash);
+  background: var(--surface-2);
   color: var(--muted);
 }
 .tag.noref {
@@ -295,13 +299,13 @@
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
+  border-top: 3px solid var(--gold);
   border-radius: 12px;
 }
 .detail-placeholder {
   padding: 48px 24px;
   background: var(--surface);
-  border: 1px dashed var(--line);
+  border: 1px dashed var(--line-strong);
   border-radius: 12px;
   color: var(--muted);
   text-align: center;
@@ -332,6 +336,7 @@
   flex: none;
 }
 .so-big {
+  color: var(--gold-text);
   font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -362,6 +367,7 @@
 .plan-fields label {
   display: block;
   margin-bottom: 4px;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
 }
@@ -378,7 +384,7 @@
   padding: 2px 0;
   background: none;
   border: none;
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-size: 12px;
   font-weight: 500;
 }
@@ -396,21 +402,22 @@
   margin-bottom: 16px;
   padding: 10px 12px;
   background: var(--danger-bg);
-  border-left: 3px solid var(--danger);
+  border-left: 3px solid var(--danger-solid);
   border-radius: 4px;
   color: var(--danger);
   font-size: 14px;
 }
 
 /* ---------------------------------------------------------------------
-   DARK BREAKDOWN PANEL (inside the details box)
+   BREAKDOWN PANEL (inside the details box)
    --------------------------------------------------------------------- */
 .breakdown {
   padding: 16px;
   background: var(--panel);
+  border: 1px solid var(--line-strong);
   border-bottom: 3px solid var(--gold);
   border-radius: 12px;
-  color: var(--cream);
+  color: var(--text);
 }
 .breakdown-head {
   display: flex;
@@ -420,14 +427,14 @@
 }
 .breakdown-head h3 {
   margin: 0;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 17px;
 }
 .pill {
   padding: 3px 10px;
   border: 1px solid var(--gold);
   border-radius: 999px;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -437,12 +444,15 @@
   background: transparent;
   border: 1px solid var(--gold);
   border-radius: 999px;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 12px;
   font-weight: 400;
   line-height: inherit;
   white-space: nowrap;
   cursor: pointer;
+}
+.breakdown button.tile-edit:hover:not(:disabled) {
+  background: var(--gold-tint);
 }
 
 .tiles {
@@ -490,11 +500,11 @@
   font-size: 12px;
 }
 .tile.accent {
-  background: rgba(212, 167, 44, 0.12);
+  background: var(--gold-tint);
   border-color: var(--gold);
 }
 .tile.accent .tile-value:not(.dim) {
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* ---------------------------------------------------------------------
@@ -526,6 +536,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  color: var(--muted);
   font-size: 14px;
 }
 .status::before {
@@ -533,10 +544,13 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #b9ac87;
+  background: var(--muted);
+}
+.status.ready {
+  color: var(--text);
 }
 .status.ready::before {
-  background: var(--st-planned);
+  background: var(--ok);
 }
 .status.warn {
   color: var(--danger);
@@ -610,6 +624,7 @@
   margin-bottom: 16px;
 }
 .sheet-picker label {
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
 }
@@ -619,6 +634,6 @@
   max-width: 560px;
 }
 .sheet-picker a {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-weight: 600;
 }

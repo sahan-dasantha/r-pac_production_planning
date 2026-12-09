@@ -1,3 +1,9 @@
+/* =====================================================================
+   MAIN SHEET (src/pages/MainSheet.css)
+   Page title row, jobs table and the edit / delete popups.
+   Colours come from theme.css.
+   ===================================================================== */
+
 /* ---------- Title row ---------- */
 .page-head {
   display: flex;
@@ -29,19 +35,21 @@
   text-align: center;
   color: var(--muted);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px dashed var(--line-strong);
   border-radius: 8px;
 }
 .empty-jobs a {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-weight: 600;
 }
 
 /* ---------- Table ---------- */
 .table-scroll {
   overflow-x: auto; /* wide table scrolls inside this box, not the whole page */
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
+  box-shadow: var(--shadow);
 }
 .table-scroll table {
   border: none;
@@ -64,6 +72,7 @@
 }
 .jobs-table td.total {
   font-weight: 600;
+  color: var(--gold-text);
 }
 
 /* ---------- Row buttons ---------- */
@@ -79,6 +88,11 @@
 button.danger-text {
   color: var(--danger);
 }
+button.danger-text:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
+}
 
 /* ---------- Edit and delete popups ---------- */
 .edit-ro {
@@ -86,6 +100,7 @@ button.danger-text {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -105,8 +120,8 @@ button.danger-text {
 .delete-summary {
   margin: 0;
   padding: 10px 12px;
-  background: var(--gold-wash);
-  border-left: 3px solid var(--gold);
+  background: var(--danger-bg);
+  border-left: 3px solid var(--danger-solid);
   border-radius: 4px;
   font-size: 14px;
   overflow-wrap: anywhere;

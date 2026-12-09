@@ -2,15 +2,16 @@
    REFERENCES PAGE (src/pages/References.css)
 
    Only styles that belong to this page. The table, toolbar, pager, popups
-   and colours come from Dashboard.css and theme.css, so nothing is removed
-   from those files. Every rule here starts with .references-table, so it
-   can only affect the References table and no other table in the app.
+   and colours come from Dashboard.css and theme.css. Every rule here
+   starts with .references-table, so it can only affect the References
+   table and no other table in the app.
    ===================================================================== */
 
-/* UPs is the key number on this page, so it is bold and lines up. */
+/* UPs is the key number on this page, so it is bold, gold and lines up. */
 .references-table td:nth-child(2) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--gold-text);
 }
 
 /* Colours and sides line up as numbers too. */
@@ -38,5 +39,10 @@
 
 /* The Delete button is the grey Edit-style button with red text. */
 .references-table .delete-btn {
+  color: var(--danger);
+}
+.references-table .delete-btn:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
   color: var(--danger);
 }

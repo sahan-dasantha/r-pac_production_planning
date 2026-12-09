@@ -4,7 +4,7 @@
    ===================================================================== */
 
 .dash {
-  max-width: 1400px;
+  max-width: 2000px;
   margin: 0 auto;
   padding: 24px 32px;
 }
@@ -16,14 +16,16 @@
   align-items: center;
   margin-bottom: 20px;
   padding: 14px 20px;
-  background: var(--umber);
-  border-bottom: 3px solid var(--gold);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--gold);
   border-radius: 10px;
+  box-shadow: var(--shadow);
 }
 .dash header h1 {
   margin: 0;
   font-size: 24px;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* Username + the three-line menu button, on the right of the header.
@@ -35,12 +37,11 @@
   gap: 12px;
 }
 .dash header .who {
-  color: var(--gold-tint);
+  color: var(--muted);
   font-size: 14px;
 }
 
-/* The three-line (hamburger) button. The lines are one 2px bar plus two
-   shadows above and below it, so no image is needed. */
+/* The three-line (hamburger) button. */
 .dash header .menu-btn {
   display: grid;
   place-items: center;
@@ -48,13 +49,14 @@
   height: 40px;
   padding: 0;
   background: transparent;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 .dash header .menu-btn:hover:not(:disabled),
 .dash header .menu-btn[aria-expanded="true"] {
-  background: rgba(212, 167, 44, 0.15);
+  background: var(--gold-tint);
+  border-color: var(--gold);
 }
 .dash header .menu-btn .bars {
   display: block;
@@ -70,15 +72,15 @@
 /* The dropdown that opens under the button. */
 .menu {
   position: absolute;
-  z-index: 30; /* above the cards below it */
+  z-index: 30;
   right: 0;
   top: calc(100% + 8px);
   min-width: 220px;
   padding: 6px 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(43, 33, 18, 0.18);
+  box-shadow: var(--shadow);
 }
 .menu-user {
   padding: 8px 14px 10px;
@@ -97,12 +99,13 @@
   background: transparent;
   border: none;
   border-radius: 0;
-  color: var(--umber);
+  color: var(--text);
   font-weight: 500;
   text-align: left;
 }
 .menu button:hover:not(:disabled) {
   background: var(--gold-tint);
+  color: var(--gold-text);
 }
 
 /* ---------- Tabs bar ---------- */
@@ -110,9 +113,10 @@
   display: flex;
   gap: 4px;
   margin-bottom: 20px;
-  border-bottom: 2px solid var(--gold);
+  border-bottom: 1px solid var(--line-strong);
 }
 .tabs a {
+  margin-bottom: -1px;
   padding: 10px 20px;
   color: var(--muted);
   font-weight: 500;
@@ -123,12 +127,13 @@
 }
 .tabs a:hover {
   background: var(--gold-wash);
-  color: var(--umber);
+  color: var(--text);
 }
 .tabs a.active {
   background: var(--gold);
   border-color: var(--gold);
-  color: var(--umber);
+  color: var(--on-gold);
+  font-weight: 600;
 }
 
 .toolbar {
@@ -158,17 +163,18 @@ td {
   font-size: 14px;
 }
 th {
-  background: var(--gold-tint);
-  color: var(--umber);
+  background: var(--surface-2);
+  color: var(--gold-text);
+  font-size: 12px;
   font-weight: 600;
-  border-bottom: 2px solid var(--gold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--gold-deep);
 }
 tbody tr:hover td {
   background: var(--gold-wash);
 }
-/* Main sheet table only (add className="main-table" to it): UPs is the key
-   number, so it is bold. These rules used to apply to EVERY table by
-   accident, which is why the Job plans page had to undo them. */
+/* Main sheet table only (add className="main-table" to it). */
 .main-table td:nth-child(2) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -193,12 +199,12 @@ tbody tr:hover td {
 }
 
 /* ---------- Messages ---------- */
-/* Green-gold "saved" message. */
+/* Gold "saved" message. */
 .flash {
   margin-bottom: 16px;
   padding: 10px 12px;
   background: var(--gold-tint);
-  border-left: 3px solid var(--gold-deep);
+  border-left: 3px solid var(--gold);
   border-radius: 4px;
   font-size: 14px;
 }
@@ -213,7 +219,8 @@ tbody tr:hover td {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(43, 33, 18, 0.55);
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(2px);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -223,9 +230,11 @@ tbody tr:hover td {
   max-height: 90vh;
   overflow: auto;
   padding: 24px;
-  background: var(--surface);
-  border-top: 4px solid var(--gold);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--gold);
   border-radius: 10px;
+  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -238,6 +247,7 @@ tbody tr:hover td {
   font-size: 13px;
   font-weight: 500;
   margin-top: 8px;
+  color: var(--muted);
 }
 .modal input,
 .modal select {
@@ -267,7 +277,7 @@ tbody tr:hover td {
 .history h3 {
   font-size: 15px;
   margin: 0 0 4px;
-  color: var(--umber);
+  color: var(--text);
 }
 .history-row {
   padding: 2px 0;
@@ -286,7 +296,6 @@ tbody tr:hover td {
 .modal.settings {
   width: min(520px, 100%);
 }
-/* Each form inside the popup stacks its fields like the other popups. */
 .settings form {
   display: flex;
   flex-direction: column;
@@ -296,7 +305,6 @@ tbody tr:hover td {
   margin: 0 0 4px;
   font-size: 18px;
 }
-/* A divider line above the second form. */
 .settings .settings-section {
   margin-top: 16px;
   padding-top: 16px;
