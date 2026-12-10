@@ -1,45 +1,43 @@
+/* =====================================================================
+   LOGIN (src/pages/Login.css)
+   Dark page with two soft gold glows and a frosted card.
+   ===================================================================== */
 .login-page {
   min-height: 100vh;
-  width: 100vw;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--umber, #1c140e); /* Fallback to dark brown */
+  background-color: var(--bg);
   position: relative;
   overflow: hidden;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-body);
 }
 
-/* Shimmering Glowing Background Blobs */
+/* Soft glowing background blobs */
 .glow-blob {
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.4;
+  filter: blur(110px);
+  opacity: 0.22;
   z-index: 1;
-  animation: float 8s ease-in-out infinite alternate;
+  animation: float 10s ease-in-out infinite alternate;
 }
-
 .blob-1 {
-  width: 400px;
-  height: 400px;
-  background: var(--gold, #d4a72c);
-  top: -100px;
-  left: -100px;
+  width: 420px;
+  height: 420px;
+  background: var(--gold);
+  top: -120px;
+  left: -120px;
 }
-
 .blob-2 {
   width: 500px;
   height: 500px;
-  background: var(--gold-deep, #b8860b);
-  bottom: -150px;
-  right: -100px;
-  animation-delay: -4s;
+  background: var(--gold-deep);
+  bottom: -160px;
+  right: -120px;
+  animation-delay: -5s;
 }
-
 @keyframes float {
   0% {
     transform: translate(0, 0) scale(1);
@@ -48,48 +46,42 @@
     transform: translate(40px, 60px) scale(1.1);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .glow-blob {
+    animation: none;
+  }
+}
 
-/* The Glassmorphism Card */
+/* The card */
 .login-card {
   position: relative;
   z-index: 10;
   width: 100%;
   max-width: 440px;
-  padding: 48px;
-  /* Glass effect using a faint tint of your gold tint */
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(212, 167, 44, 0.3); /* Subtle gold border */
-  border-radius: 24px;
+  padding: 44px;
+  background: rgba(30, 26, 20, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--gold);
+  border-radius: 16px;
   box-shadow:
-    0 25px 50px -12px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: transform 0.3s ease;
-}
-
-/* Lightly pop up on hover */
-.login-card:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 30px 60px -12px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 25px 50px -12px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .brand-header h1 {
   margin: 0 0 8px;
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--gold, #d4a72c);
-  letter-spacing: -0.5px;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text);
   line-height: 1.2;
 }
 
 .subtitle {
   margin: 0 0 32px;
-  color: var(--gold-tint, #eaddb4);
+  color: var(--muted);
   font-size: 14px;
-  opacity: 0.8;
 }
 
 .login-form {
@@ -103,87 +95,76 @@
   flex-direction: column;
   gap: 8px;
 }
-
 .input-group label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--gold-tint, #eaddb4);
-  opacity: 0.9;
+  color: var(--muted);
 }
-
 .input-group input {
   width: 100%;
-  padding: 14px 16px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  padding: 13px 16px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
   font-size: 15px;
-  color: var(--gold-tint, #eaddb4);
-  transition: all 0.3s ease;
+  color: var(--text);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
-
 .input-group input::placeholder {
-  color: rgba(234, 221, 180, 0.3);
+  color: var(--muted);
+  opacity: 0.6;
 }
-
 .input-group input:focus {
   outline: none;
-  border-color: var(--gold, #d4a72c);
-  box-shadow: 0 0 0 4px rgba(212, 167, 44, 0.15);
-  background: rgba(0, 0, 0, 0.5);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.25);
 }
 
-/* Password Field */
+/* Password field */
 .pw-field {
   position: relative;
 }
-
 .pw-field input {
   padding-right: 70px;
 }
-
-.pw-toggle {
+.pw-toggle,
+.pw-toggle:hover:not(:disabled) {
   position: absolute;
-  right: 12px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
-  color: var(--gold, #d4a72c);
+  color: var(--gold-text);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  padding: 4px;
-  transition: color 0.2s ease;
+  padding: 4px 6px;
+}
+.pw-toggle:hover:not(:disabled) {
+  color: var(--text);
 }
 
-.pw-toggle:hover {
-  color: var(--gold-tint, #eaddb4);
-}
-
-/* Submit Button with a slight shimmer */
+/* Submit button */
 .submit {
   position: relative;
-  margin-top: 12px;
-  padding: 16px;
+  margin-top: 8px;
+  padding: 14px;
   font-size: 16px;
-  font-weight: 700;
-  color: var(--umber, #1c140e); /* Dark text for contrast on gold */
-  background: linear-gradient(
-    135deg,
-    var(--gold, #d4a72c) 0%,
-    var(--gold-deep, #b8860b) 100%
-  );
+  font-weight: 600;
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--gold-hover) 0%, var(--gold) 100%);
   border: none;
-  border-radius: 12px;
+  border-radius: 8px;
   cursor: pointer;
   overflow: hidden;
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease;
 }
-
-/* The Shimmer Effect */
+/* Light sweep on hover */
 .submit::after {
   content: "";
   position: absolute;
@@ -194,57 +175,44 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.4),
+    rgba(255, 255, 255, 0.28),
     transparent
   );
   transition: left 0.5s ease;
 }
-
 .submit:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px rgba(212, 167, 44, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 25px -8px rgba(201, 162, 39, 0.5);
 }
-
 .submit:hover:not(:disabled)::after {
   left: 100%;
 }
-
 .submit:disabled {
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* Error styling */
-.error {
+/* Error message */
+.login-card .error {
   padding: 12px;
-  background-color: rgba(220, 38, 38, 0.15);
-  color: #fca5a5;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid rgba(214, 80, 62, 0.35);
+  border-left: 3px solid var(--danger-solid);
   border-radius: 8px;
   font-size: 13px;
-  border: 1px solid rgba(248, 113, 113, 0.2);
   text-align: center;
-}
-
-/* Mobile */
-@media (max-width: 600px) {
-  .login-card {
-    padding: 32px 24px;
-    margin: 16px;
-    border-radius: 20px;
-  }
-  .brand-header h1 {
-    font-size: 22px;
-  }
 }
 
 /* Department name on the login card */
 .login-dept {
   display: inline-block;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   padding: 3px 12px;
-  border: 1px solid var(--gold, #d4a72c);
+  border: 1px solid var(--gold);
   border-radius: 999px;
-  color: var(--gold, #d4a72c);
+  background: var(--gold-wash);
+  color: var(--gold-text);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -255,12 +223,24 @@
   display: block;
   margin-top: 24px;
   text-align: center;
-  color: var(--gold-tint, #eaddb4);
+  color: var(--muted);
   font-size: 14px;
   text-decoration: none;
-  opacity: 0.8;
 }
 .login-back:hover {
-  opacity: 1;
+  color: var(--gold-text);
   text-decoration: underline;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .login-card {
+    padding: 32px 24px;
+    margin: 16px;
+    border-radius: 14px;
+    background: var(--glass);
+  }
+  .brand-header h1 {
+    font-size: 24px;
+  }
 }

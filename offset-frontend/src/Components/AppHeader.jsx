@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AccountSettings from "./AccountSettings";
+import useTheme from "../useTheme";
 import "../pages/Dashboard.css";
 import "../pages/Departments.css";
 
@@ -16,6 +17,7 @@ import "../pages/Departments.css";
  */
 export default function AppHeader({ department }) {
   const { user, logout } = useAuth(); // user is null when nobody is signed in
+  const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -43,6 +45,11 @@ export default function AppHeader({ department }) {
   function openSettings() {
     setMenuOpen(false);
     setSettingsOpen(true);
+  }
+
+  function handleToggleTheme() {
+    toggle();
+    setMenuOpen(false);
   }
 
   // After logging out, go back to the department list.
@@ -87,6 +94,13 @@ export default function AppHeader({ department }) {
                   <div className="menu-user">Signed in as {user.username}</div>
                   <button type="button" role="menuitem" onClick={openSettings}>
                     Account settings
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleToggleTheme}
+                  >
+                    {theme === "dark" ? "Light mode" : "Dark mode"}
                   </button>
                   <button type="button" role="menuitem" onClick={handleLogout}>
                     Log out

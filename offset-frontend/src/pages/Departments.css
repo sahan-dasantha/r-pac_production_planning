@@ -16,7 +16,8 @@
   padding: 3px 12px;
   border: 1px solid var(--gold);
   border-radius: 999px;
-  color: var(--gold);
+  background: var(--gold-wash);
+  color: var(--gold-text);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -27,12 +28,13 @@
   padding: 6px 12px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--gold-tint);
+  color: var(--muted);
   font-size: 14px;
   text-decoration: none;
 }
 .dash header .switch-dept:hover {
   border-color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* ---------- Selection page ---------- */
@@ -61,22 +63,26 @@
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
+  border-top: 3px solid var(--gold);
   border-radius: 12px;
-  color: var(--umber);
+  color: var(--text);
   text-decoration: none;
   transition:
     transform 0.12s ease,
-    box-shadow 0.12s ease;
+    box-shadow 0.12s ease,
+    border-color 0.12s ease;
 }
 .dept-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(43, 33, 18, 0.12);
+  border-color: var(--gold-deep);
+  border-top-color: var(--gold);
+  box-shadow: var(--shadow);
 }
 /* Departments that are not set up yet look quieter. */
 .dept-card.soon {
-  border-top-color: var(--line);
-  background: var(--gold-wash);
+  border-top-color: var(--line-strong);
+  background: var(--surface);
+  opacity: 0.8;
 }
 .dept-name {
   font-family: var(--font-head);
@@ -102,15 +108,15 @@
   font-weight: 600;
 }
 .dept-tag.open {
-  background: #e4f3ea;
-  color: #2f7d4f;
+  background: var(--ok-bg);
+  color: var(--ok);
 }
 .dept-tag.later {
-  background: var(--gold-tint);
+  background: var(--surface-2);
   color: var(--muted);
 }
 .dept-last {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -123,7 +129,7 @@
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--gold);
+  border-top: 3px solid var(--gold);
   border-radius: 12px;
 }
 .soon-box h2 {
@@ -138,7 +144,7 @@
   padding: 9px 20px;
   background: var(--gold);
   border-radius: 6px;
-  color: var(--umber);
+  color: var(--on-gold);
   font-weight: 600;
   text-decoration: none;
 }

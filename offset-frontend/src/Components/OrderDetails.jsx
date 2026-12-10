@@ -18,6 +18,12 @@ const isCount = (n) => Number.isInteger(n) && n >= 1 && n <= 32767;
 // "24" -> 24, "" -> NaN
 const toNum = (t) => (t ? parseInt(t, 10) : NaN);
 
+// "SM - B" and "SM - C" are shown as "SM Machine", the same as in the References
+// tab. Only the display changes: the saved machine stays "SM - B" or "SM - C".
+const machineKey = (m) => (m ?? "").replace(/[\s-]/g, "").toUpperCase(); // "SM - B" -> "SMB"
+const isSm = (m) => machineKey(m) === "SMB" || machineKey(m) === "SMC";
+const machineLabel = (m) => (isSm(m) ? "SM Machine" : m);
+
 // A small grey label with its value underneath (the read-only facts).
 function Fact({ label, value }) {
   return (
@@ -82,6 +88,9 @@ function Tile({ label, value, note, accent, editor }) {
  * changes, so the machine, UPs, colours and sides start fresh for every order.
  * Starting values: the saved plan if there is one, otherwise the Main sheet.
  *
+ * The Machine of the References tab is the "usual machine" of a reference. It
+ * is filled in here for you, and you can still choose another machine.
+ *
  * Props:
  *   order, machines    - the order, and the machine names for the dropdown
  *   busy, error        - a request is running / the last request failed
@@ -144,6 +153,33 @@ export default function OrderDetails({
     problems.total =
       "Total clicks would be too large. Check UPs, colours and sides";
 
+  // The dropdown has ONE "SM Machine" entry. Choosing it keeps the SM machine the
+  // order already has, else the usual machine of the reference if that is an SM
+  // machine, else the first SM machine of the list.
+  const smValue = isSm(machine)
+    ? machine
+    : isSm(ref?.default_machine)
+      ? ref.default_machine
+      : (machines.find(isSm) ?? "");
+  const machineOptions = [];
+  let smShown = false;
+  for (const m of machines) {
+    if (isSm(m)) {
+      if (smShown) continue; // "SM - B" and "SM - C" are one entry
+      smShown = true;
+      machineOptions.push({ value: smValue, label: "SM Machine" });
+    } else {
+      machineOptions.push({ value: m, label: m });
+    }
+  }
+
+  const smMachines = machines.filter(isSm);
+
+  // Is the chosen machine the usual machine of the reference? (SM - B and SM - C
+  // count as the same "SM Machine".)
+  const usual = ref?.default_machine;
+  const sameAsUsual = usual && machineLabel(machine) === machineLabel(usual);
+
   // Machine errors wait for the first Next click.
   const showMachine = attempted ? problems.machine : undefined;
 
@@ -155,12 +191,6 @@ export default function OrderDetails({
     onToggle: () => setEditing((e) => ({ ...e, [key]: !e[key] })),
     disabled: !ref || busy,
   });
-
-  // "From the Main sheet", or "Edited (Main sheet: 24)" once it differs.
-  const sourceNote = (current, original) =>
-    ref && current !== original
-      ? `Edited (Main sheet: ${fmt(original)})`
-      : "From the Main sheet";
 
   // ---------- The status line next to the buttons ----------
   let statusText;
@@ -240,14 +270,52 @@ export default function OrderDetails({
             disabled={!ref}
           >
             <option value="">Select machine</option>
-            {machines.map((m) => (
-              <option key={m} value={m}>
-                {m}
+            {machineOptions.map((o) => (
+              <option key={o.label} value={o.value}>
+                {o.label}
               </option>
             ))}
           </select>
-          {ref?.default_machine && machine === ref.default_machine && (
+
+          {/* Secondary selector for SM machines as radio buttons */}
+          {isSm(machine) && (
+            <div style={{ marginTop: "12px" }}>
+              <label>SM Machine Type</label>
+              <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
+                {smMachines.map((m) => (
+                  <label
+                    key={m}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap", // <--- Added to prevent wrapping
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="sm-variant"
+                      value={m}
+                      checked={machine === m}
+                      onChange={(e) => setMachine(e.target.value)}
+                      disabled={!ref}
+                    />
+                    {m}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* The machine of the References tab, and whether it was changed here */}
+          {usual && sameAsUsual && (
             <div className="hint">Usual machine for this reference</div>
+          )}
+          {usual && machine && !sameAsUsual && (
+            <div className="hint">
+              Edited (usual machine for this reference: {machineLabel(usual)})
+            </div>
           )}
           {showMachine && <div className="field-error">{showMachine}</div>}
         </div>

@@ -19,8 +19,9 @@ export const DEPARTMENTS = [
       "Upload order sheets, plan every order, review the job plans and keep the Main sheet.",
     tabs: [
       { to: OFFSET, label: "Home", end: true },
-      { to: `${OFFSET}/job-plans`, label: "Job Plans" },
+      { to: `${OFFSET}/job-plan`, label: "Job Plans" },
       { to: `${OFFSET}/main-sheet`, label: "Main Sheet" },
+      { to: `${OFFSET}/files`, label: "Files" },
       { to: `${OFFSET}/references`, label: "References" },
     ],
   },

@@ -1,21 +1,87 @@
 @import url("https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=swap");
 
+/* =====================================================================
+   THEME (src/theme.css): Dark and Gold, corporate
+
+   Layers, darkest to lightest:
+     --bg        page background
+     --surface   cards, tables, popups
+     --surface-2 raised parts: header bar, table heads, dark panels
+   Gold is used for accents only (buttons, active states, thin borders),
+   never for large areas, so the pages stay calm and readable.
+   ===================================================================== */
 :root {
-  --bg: #fbf6e6;
-  --surface: #fffefa;
-  --gold: #d4a72c;
-  --gold-hover: #e2b93d;
-  --gold-deep: #8c6a0f;
-  --gold-tint: #f6ebc8;
-  --gold-wash: #fbf3d8;
-  --umber: #2b2112;
-  --muted: #6b5a3c;
-  --line: #e6d9b0;
-  --danger: #9b2c1f;
-  --danger-bg: #fbe9e4;
+  color-scheme: dark; /* dark scrollbars, dropdowns, date pickers */
+
+  /* Surfaces */
+  --bg: #0e0c09;
+  --surface: #171410;
+  --surface-2: #1e1a14;
+  --line: #2f2819;
+  --line-strong: #463b22;
+
+  /* Text */
+  --text: #ece6d6;
+  --muted: #a0957c;
+
+  /* Gold */
+  --gold: #c9a227; /* buttons, active tab, borders */
+  --gold-hover: #dcb73e;
+  --gold-text: #e2bc4b; /* gold used as TEXT or focus ring on dark */
+  --gold-deep: #8f7218; /* darker gold for gradients */
+  --gold-tint: rgba(201, 162, 39, 0.16); /* hover / selected backgrounds */
+  --gold-wash: rgba(201, 162, 39, 0.07); /* very light backgrounds */
+  --on-gold: #17110a; /* text on top of gold */
+
+  /* Status colours (text colour + matching soft background) */
+  --ok: #5cbf8a;
+  --ok-bg: rgba(92, 191, 138, 0.14);
+  --warn: #e3a448;
+  --warn-bg: rgba(227, 164, 72, 0.14);
+  --danger: #f2988a;
+  --danger-bg: rgba(214, 80, 62, 0.14);
+  --danger-solid: #b93a2b;
+
+  --glass: rgba(30, 26, 20, 0.78); /* login card */
+  --overlay: rgba(0, 0, 0, 0.7); /* popup backdrop */
+
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 
   --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "Newsreader", Georgia, "Times New Roman", serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #fbf6e6;
+  --surface: #fffefa;
+  --surface-2: #f6efd8;
+  --line: #e6d9b0;
+  --line-strong: #d3c391;
+
+  --text: #2b2112;
+  --muted: #6b5a3c;
+
+  --gold: #d4a72c;
+  --gold-hover: #e2b93d;
+  --gold-text: #8c6a0f;
+  --gold-deep: #b8860b;
+  --gold-tint: rgba(212, 167, 44, 0.22);
+  --gold-wash: rgba(212, 167, 44, 0.1);
+  --on-gold: #2b2112;
+
+  --ok: #2f7d4f;
+  --ok-bg: #e4f3ea;
+  --warn: #b8741a;
+  --warn-bg: #fbeed8;
+  --danger: #9b2c1f;
+  --danger-bg: #fbe9e4;
+  --danger-solid: #9b2c1f;
+
+  --shadow: 0 8px 24px rgba(43, 33, 18, 0.15);
+  --glass: rgba(255, 254, 250, 0.8);
+  --overlay: rgba(43, 33, 18, 0.55);
 }
 
 * {
@@ -25,9 +91,10 @@
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--umber);
+  color: var(--text);
   font-family: var(--font-body);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -35,22 +102,31 @@ h2,
 h3 {
   font-family: var(--font-head);
   font-weight: 600;
+  color: var(--text);
+}
+
+a {
+  color: var(--gold-text);
 }
 
 input,
 select {
   font: inherit;
   color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   padding: 10px;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
 }
 input:focus,
 select:focus {
   outline: none;
-  border-color: var(--gold-deep);
-  box-shadow: 0 0 0 3px rgba(212, 167, 44, 0.35);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.28);
 }
 
 button {
@@ -60,34 +136,40 @@ button {
   border: 1px solid var(--gold);
   border-radius: 6px;
   background: var(--gold);
-  color: var(--umber);
+  color: var(--on-gold);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 button:hover:not(:disabled) {
   background: var(--gold-hover);
+  border-color: var(--gold-hover);
 }
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 button.secondary {
   background: transparent;
-  border-color: var(--line);
-  color: var(--umber);
+  border-color: var(--line-strong);
+  color: var(--text);
 }
 button.secondary:hover:not(:disabled) {
   background: var(--gold-tint);
+  border-color: var(--gold);
+  color: var(--gold-text);
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold-deep);
+  outline: 2px solid var(--gold-text);
   outline-offset: 2px;
 }
 
 .error {
   background: var(--danger-bg);
   color: var(--danger);
-  border-left: 3px solid var(--danger);
+  border-left: 3px solid var(--danger-solid);
   padding: 8px 10px;
   border-radius: 4px;
   font-size: 13px;
@@ -99,11 +181,11 @@ button.secondary:hover:not(:disabled) {
 
 /* Red button for destructive actions (Delete) */
 button.danger {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
   color: #fff;
 }
 button.danger:hover:not(:disabled) {
-  background: #7f2218;
-  border-color: #7f2218;
+  background: #d04a39;
+  border-color: #d04a39;
 }

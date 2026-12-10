@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   deleteJob,
   downloadJobsExcel,
-  listBatches,
   listJobs,
   restoreJobs,
 } from "../api/jobs";
@@ -11,7 +10,6 @@ import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import JobEditModal from "../Components/JobEditModal";
 import { isoToDisplay } from "../utils/dates";
 import { errorMessage } from "../utils/errors";
-import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import "./MainSheet.css";
 import { OFFSET } from "../Config/Departments";
 
@@ -27,6 +25,18 @@ const fmtOrBlank = (n) =>
     ? ""
     : Number(n).toLocaleString("en-US");
 
+// "2026-08-04" -> "August" (the month of the order place date; empty when there is no date).
+// Also tolerates a full ISO string such as "2026-08-04T00:00:00Z" or "2026-08-04 10:00:00".
+const monthName = (iso) => {
+  if (!iso) return "";
+  const datePart = String(iso).split("T")[0].split(" ")[0];
+  const [year, month] = datePart.split("-").map(Number);
+  if (!year || !month) return "";
+  return new Date(year, month - 1, 1).toLocaleDateString("en-GB", {
+    month: "long",
+  });
+};
+
 // Today's date, e.g. "Monday, 23 November 2026" (read from the computer's clock).
 const todayText = () =>
   new Date().toLocaleDateString("en-GB", {
@@ -39,11 +49,16 @@ const todayText = () =>
 // A job is on hold when the sheet says "Hold" in the Hold/Unhold column.
 const isHeld = (job) => (job.hold_status ?? "").trim().toLowerCase() === "hold";
 
+/**
+ * The Job plans tab.
+ *
+ * It lists EVERY saved job plan, together with the order details (SO number,
+ * customer, FG ...) of the Home tab table. It is not tied to one Excel sheet:
+ * removing a sheet from the Planning batch list on the Home tab never removes
+ * anything from this list.
+ */
 export default function Mainsheet() {
   // ---------- Which jobs to show ----------
-  const [batches, setBatches] = useState([]);
-  // null = still loading the batch list, "all" = every batch, otherwise a batch id
-  const [batchId, setBatchId] = useState(null);
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
 
@@ -81,63 +96,16 @@ export default function Mainsheet() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState("");
 
-  // ---------- Load the batch list once; start where the planner stopped ----------
+  // ---------- Load the jobs whenever search or page changes ----------
+  // No sheet is chosen: every job plan is listed.
   useEffect(() => {
-    let cancelled = false;
-    let timer;
-
-    // If the server is not ready yet (or the first request fails), try again
-    // a little later instead of staying empty.
-    function load(attempt) {
-      listBatches()
-        .then((list) => {
-          if (cancelled) return;
-          setBatches(list);
-          setError("");
-          // The sheet chosen on the Home tab (or here, last time); else the newest.
-          const saved = getSelectedBatch();
-          const match = list.find((b) => String(b.id) === saved);
-          setBatchId(
-            saved === "all" || saved === "none"
-              ? saved
-              : match
-                ? String(match.id)
-                : list[0]
-                  ? String(list[0].id)
-                  : "all",
-          );
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setError("Could not load the batches. Trying again...");
-          timer = setTimeout(
-            () => load(attempt + 1),
-            Math.min(2000 * (attempt + 1), 10000),
-          );
-        });
-    }
-    load(0);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, []);
-
-  // ---------- Load the jobs whenever batch, search or page changes ----------
-  useEffect(() => {
-    if (batchId === null) return; // the batch list has not arrived yet
     let cancelled = false; // ignore a late answer if the user already moved on
     setLoading(true);
 
     // Wait a moment while the planner is typing in the search box.
     const timer = setTimeout(
       () => {
-        listJobs({
-          page,
-          batch: batchId === "all" ? undefined : batchId, // a sheet id, or "none"
-          search: searchText.trim(),
-        })
+        listJobs({ page, search: searchText.trim() })
           .then((d) => {
             if (!cancelled) {
               setData(d);
@@ -158,12 +126,12 @@ export default function Mainsheet() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [batchId, searchText, page, reload]);
+  }, [searchText, page, reload]);
 
   // Ticks only make sense for the rows on screen: clear them when the list changes.
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [batchId, searchText, page]);
+  }, [searchText, page]);
 
   // Hide the green message after 4 seconds.
   useEffect(() => {
@@ -214,8 +182,6 @@ export default function Mainsheet() {
   // ---------- Tick rows and delete them together ----------
   // Only rows that are on the page right now count as selected.
   const selectedJobs = data.results.filter((j) => selectedIds.has(j.id));
-  const allSelected =
-    data.results.length > 0 && selectedJobs.length === data.results.length;
 
   function toggleRow(id) {
     setSelectedIds((prev) => {
@@ -226,10 +192,18 @@ export default function Mainsheet() {
     });
   }
 
-  function toggleAll() {
-    setSelectedIds(
-      allSelected ? new Set() : new Set(data.results.map((j) => j.id)),
-    );
+  // Toggle all rows within a specific month group
+  function toggleGroup(jobs) {
+    const allGroupSelected = jobs.every((j) => selectedIds.has(j.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allGroupSelected) {
+        jobs.forEach((j) => next.delete(j.id));
+      } else {
+        jobs.forEach((j) => next.add(j.id));
+      }
+      return next;
+    });
   }
 
   async function confirmBulkDelete() {
@@ -297,15 +271,13 @@ export default function Mainsheet() {
     }
   }
 
-  // ---------- Download the Excel file for the chosen batch ----------
+  // ---------- Download the Excel file with every job plan ----------
   async function handleDownload() {
     setDownloading(true);
     setError("");
     try {
       // 1. Ask the backend for the file (the login token is attached for us).
-      const { blob, filename } = await downloadJobsExcel(
-        batchId === "all" ? null : batchId,
-      );
+      const { blob, filename } = await downloadJobsExcel(null);
 
       // 2. Turn the file into a temporary link and click it,
       //    which makes the browser save the file.
@@ -326,6 +298,14 @@ export default function Mainsheet() {
     }
   }
 
+  // Group jobs by month
+  const groupedJobs = data.results.reduce((acc, job) => {
+    const month = monthName(job.order_place_date) || "No Date Provided";
+    if (!acc[month]) acc[month] = [];
+    acc[month].push(job);
+    return acc;
+  }, {});
+
   const pages = Math.max(1, Math.ceil(data.count / PAGE_SIZE));
   const searching = searchText.trim() !== "";
   const noJobs = !loading && !error && data.count === 0;
@@ -335,7 +315,7 @@ export default function Mainsheet() {
       {/* Title, job count and the download button */}
       <div className="page-head">
         <div>
-          <h2>Job plans</h2>
+          <h2>Main Sheet</h2>
           <p className="page-sub" style={{ fontWeight: 600 }}>
             {today}
           </p>
@@ -351,7 +331,7 @@ export default function Mainsheet() {
           disabled={downloading || data.count === 0 || searching}
           title={
             searching
-              ? "Clear the search to download the whole batch"
+              ? "Clear the search to download all the job plans"
               : undefined
           }
         >
@@ -359,26 +339,8 @@ export default function Mainsheet() {
         </button>
       </div>
 
-      {/* Batch picker and search box */}
+      {/* Search box */}
       <div className="toolbar">
-        <select
-          aria-label="Planning batch"
-          value={batchId ?? ""}
-          onChange={(e) => {
-            setBatchId(e.target.value);
-            saveSelectedBatch(e.target.value); // the Home tab follows this choice
-            setPage(1);
-          }}
-          disabled={batchId === null}
-        >
-          <option value="all">All batches</option>
-          <option value="none">Plans of deleted sheets</option>
-          {batches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.filename} · {new Date(b.uploaded_at).toLocaleDateString()}
-            </option>
-          ))}
-        </select>
         <input
           type="search"
           placeholder="Search SO, reference, customer or machine..."
@@ -432,7 +394,7 @@ export default function Mainsheet() {
             "No job plans match your search."
           ) : (
             <>
-              No job plans in this selection yet.{" "}
+              No job plans yet.{" "}
               <Link to={`${OFFSET}/plan`}>Plan the orders.</Link>
             </>
           )}
@@ -477,158 +439,170 @@ export default function Mainsheet() {
         </div>
       )}
 
-      {/* The table (scrolls sideways on small screens) */}
-      {data.results.length > 0 && (
-        <div className="table-scroll">
-          <table className="jobs-table">
-            <thead>
-              <tr>
-                <th>
-                  <input
-                    type="checkbox"
-                    aria-label="Select all rows on this page"
-                    checked={allSelected}
-                    ref={(el) => {
-                      if (el)
-                        el.indeterminate =
-                          selectedJobs.length > 0 && !allSelected;
-                    }}
-                    onChange={toggleAll}
-                    style={{
-                      width: 18,
-                      height: 18,
-                      padding: 0,
-                      margin: 0,
-                      cursor: "pointer",
-                    }}
-                  />
-                </th>
-                <th>Last updated date</th>
-                <th>Current Stage</th>
-                <th>Docket Stage</th>
-                <th>SO Number</th>
-                <th>Order Type</th>
-                <th className="num">Quantity</th>
-                <th className="num">FG</th>
-                <th className="num">Balance</th>
-                <th className="num">NOC</th>
-                <th>References</th>
-                <th>Customer</th>
-                <th>Order Place date</th>
-                <th className="num">Value</th>
-                <th className="num">Impression</th>
-                <th className="num">Total Impression</th>
-                <th className="num">UP Plan</th>
-                <th className="num">No of Colours</th>
-                <th className="num">No of Sides</th>
-                <th className="num">Total Clicks</th>
-                <th>Machine</th>
-                <th>Hold/Unhold</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((job) => (
-                <tr
-                  key={job.id}
-                  className={isHeld(job) ? "on-hold" : undefined}
-                  style={
-                    selectedIds.has(job.id)
-                      ? { background: "#fdf3cf" }
-                      : undefined
-                  }
-                >
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${job.so_number}`}
-                      checked={selectedIds.has(job.id)}
-                      onChange={() => toggleRow(job.id)}
-                      style={{
-                        width: 18,
-                        height: 18,
-                        padding: 0,
-                        margin: 0,
-                        cursor: "pointer",
-                      }}
-                    />
-                  </td>
-                  {/* Changes whenever the plan is saved: edited, held/unheld, restored.
-                      Hovering shows the exact date and time. */}
-                  <td title={new Date(job.updated_at).toLocaleString()}>
-                    {job.updated_at
-                      ? new Date(job.updated_at).toLocaleDateString("en-GB")
-                      : ""}
-                  </td>
-                  <td>{job.current_stage ?? ""}</td>
-                  <td>{job.docket_stage ?? ""}</td>
-                  {/* Hovering the SO number shows who planned it and when */}
-                  <td
-                    title={`Planned by ${job.created_by} on ${new Date(
-                      job.created_at,
-                    ).toLocaleString()}`}
-                  >
-                    {job.so_number}
-                  </td>
-                  <td>{job.order_type}</td>
-                  <td className="num">{fmt(job.quantity)}</td>
-                  <td className="num">{fmtOrBlank(job.fg)}</td>
-                  <td className="num">{fmtOrBlank(job.balance)}</td>
-                  <td className="num">{fmt(job.noc)}</td>
-                  <td className="ref">{job.reference_name}</td>
-                  <td>{job.customer}</td>
-                  <td>
-                    {job.order_place_date
-                      ? isoToDisplay(job.order_place_date)
-                      : ""}
-                  </td>
-                  <td className="num">
-                    {job.value.toLocaleString("en-US", {
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="num">{fmt(job.impressions)}</td>
-                  <td className="num">{fmt(job.total_impressions)}</td>
-                  <td className="num">{fmt(job.ups)}</td>
-                  <td className="num">{fmt(job.colours)}</td>
-                  <td className="num">{fmt(job.sides)}</td>
-                  <td className="num total">{fmt(job.total_clicks)}</td>
-                  <td>{job.machine}</td>
-                  <td>{job.hold_status ?? ""}</td>
-                  <td className="row-actions">
-                    <button
-                      className="secondary"
-                      onClick={() => setEditing(job)}
+      {/* Render a separate table for each month */}
+      {Object.entries(groupedJobs).map(([month, jobs]) => {
+        // Check if all jobs in this specific month group are selected
+        const allGroupSelected =
+          jobs.length > 0 && jobs.every((j) => selectedIds.has(j.id));
+
+        return (
+          <div key={month} style={{ marginBottom: "32px" }}>
+            {/* The month label. Its look (theme colours) is .month-label in MainSheet.css */}
+            <h3 className="month-label">{month}</h3>
+
+            <div className="table-scroll">
+              <table className="jobs-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select all rows for ${month}`}
+                        checked={allGroupSelected}
+                        ref={(el) => {
+                          if (el)
+                            el.indeterminate =
+                              jobs.some((j) => selectedIds.has(j.id)) &&
+                              !allGroupSelected;
+                        }}
+                        onChange={() => toggleGroup(jobs)}
+                        style={{
+                          width: 18,
+                          height: 18,
+                          padding: 0,
+                          margin: 0,
+                          cursor: "pointer",
+                        }}
+                      />
+                    </th>
+                    <th>Last updated date</th>
+                    <th>Current Stage</th>
+                    <th>Docket Stage</th>
+                    <th>SO Number</th>
+                    <th>Order Type</th>
+                    <th className="num">Quantity</th>
+                    <th className="num">FG</th>
+                    <th className="num">Balance</th>
+                    <th className="num">NOC</th>
+                    <th>References</th>
+                    <th>Customer</th>
+                    <th>Order place date</th>
+                    <th className="num">Value</th>
+                    <th className="num">Impression</th>
+                    <th className="num">Total Impression</th>
+                    <th className="num">UP Plan</th>
+                    <th className="num">No of Colours</th>
+                    <th className="num">No of Sides</th>
+                    <th className="num">Total Clicks</th>
+                    <th>Machine</th>
+                    <th>Hold/Unhold</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jobs.map((job) => (
+                    <tr
+                      key={job.id}
+                      className={isHeld(job) ? "on-hold" : undefined}
+                      style={
+                        selectedIds.has(job.id)
+                          ? { background: "#fdf3cf" }
+                          : undefined
+                      }
                     >
-                      Edit
-                    </button>
-                    <button
-                      className="secondary danger-text"
-                      onClick={() => {
-                        if (
-                          selectedIds.has(job.id) &&
-                          selectedJobs.length > 1
-                        ) {
-                          // this row is ticked together with others: delete all ticked rows
-                          setBulkError("");
-                          setBulkOpen(true);
-                        } else {
-                          setDeleteError("");
-                          setDeleting(job);
-                        }
-                      }}
-                    >
-                      {selectedIds.has(job.id) && selectedJobs.length > 1
-                        ? `Delete (${fmt(selectedJobs.length)})`
-                        : "Delete"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${job.so_number}`}
+                          checked={selectedIds.has(job.id)}
+                          onChange={() => toggleRow(job.id)}
+                          style={{
+                            width: 18,
+                            height: 18,
+                            padding: 0,
+                            margin: 0,
+                            cursor: "pointer",
+                          }}
+                        />
+                      </td>
+                      {/* Changes whenever the plan is saved: edited, held/unheld, restored.
+                          Hovering shows the exact date and time. */}
+                      <td title={new Date(job.updated_at).toLocaleString()}>
+                        {job.updated_at
+                          ? new Date(job.updated_at).toLocaleDateString("en-GB")
+                          : ""}
+                      </td>
+                      <td>{job.current_stage ?? ""}</td>
+                      <td>{job.docket_stage ?? ""}</td>
+                      {/* Hovering the SO number shows who planned it and when */}
+                      <td
+                        title={`Planned by ${job.created_by} on ${new Date(
+                          job.created_at,
+                        ).toLocaleString()}`}
+                      >
+                        {job.so_number}
+                      </td>
+                      <td>{job.order_type}</td>
+                      <td className="num">{fmt(job.quantity)}</td>
+                      <td className="num">{fmtOrBlank(job.fg)}</td>
+                      <td className="num">{fmtOrBlank(job.balance)}</td>
+                      <td className="num">{fmt(job.noc)}</td>
+                      <td className="ref">{job.reference_name}</td>
+                      <td>{job.customer}</td>
+                      <td>
+                        {job.order_place_date
+                          ? isoToDisplay(job.order_place_date)
+                          : ""}
+                      </td>
+                      <td className="num">
+                        {job.value.toLocaleString("en-US", {
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="num">{fmt(job.impressions)}</td>
+                      <td className="num">{fmt(job.total_impressions)}</td>
+                      <td className="num">{fmt(job.ups)}</td>
+                      <td className="num">{fmt(job.colours)}</td>
+                      <td className="num">{fmt(job.sides)}</td>
+                      <td className="num total">{fmt(job.total_clicks)}</td>
+                      <td>{job.machine}</td>
+                      <td>{job.hold_status ?? ""}</td>
+                      <td className="row-actions">
+                        <button
+                          className="secondary"
+                          onClick={() => setEditing(job)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="secondary danger-text"
+                          onClick={() => {
+                            if (
+                              selectedIds.has(job.id) &&
+                              selectedJobs.length > 1
+                            ) {
+                              // this row is ticked together with others: delete all ticked rows
+                              setBulkError("");
+                              setBulkOpen(true);
+                            } else {
+                              setDeleteError("");
+                              setDeleting(job);
+                            }
+                          }}
+                        >
+                          {selectedIds.has(job.id) && selectedJobs.length > 1
+                            ? `Delete (${fmt(selectedJobs.length)})`
+                            : "Delete"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
 
       {/* Paging (50 job plans per page) */}
       {data.count > 0 && (

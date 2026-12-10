@@ -5,6 +5,15 @@ import ReferenceModal from "../Components/ReferenceModal";
 import { errorMessage } from "../utils/errors";
 import "./References.css"; // styles that belong to this page only
 
+// How the Machine column is shown. "SM - B" and "SM - C" both appear as
+// "SM Machine". Only the display changes: the saved machine, and what the
+// Edit popup and the Job Plans tab use, stay "SM - B" / "SM - C".
+const machineLabel = (machine) => {
+  if (!machine) return "-";
+  const key = machine.replace(/[\s-]/g, "").toUpperCase(); // "SM - B" -> "SMB"
+  return key === "SMB" || key === "SMC" ? "SM Machine" : machine;
+};
+
 /**
  * The References tab: the list of references (UPs, colours, sides) that the
  * planner uses for every order. Search, add, edit and delete.
@@ -128,7 +137,7 @@ export default function References() {
               <td>{r.ups}</td>
               <td>{r.colours}</td>
               <td>{r.sides}</td>
-              <td>{r.default_machine || "-"}</td>
+              <td>{machineLabel(r.default_machine)}</td>
               <td>
                 {new Date(r.updated_at).toLocaleDateString()}
                 {r.updated_by ? ` · ${r.updated_by}` : ""}

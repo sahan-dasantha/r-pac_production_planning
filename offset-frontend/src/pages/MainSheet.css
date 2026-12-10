@@ -1,3 +1,9 @@
+/* =====================================================================
+   MAIN SHEET (src/pages/MainSheet.css)
+   Page title row, jobs table and the edit / delete popups.
+   Colours come from theme.css.
+   ===================================================================== */
+
 /* ---------- Title row ---------- */
 .page-head {
   display: flex;
@@ -23,25 +29,40 @@
   max-width: 100%;
 }
 
+/* ---------- Month label (above each month's table) ---------- */
+.month-label {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 6px;
+  color: var(--gold-text);
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+
 /* ---------- Empty state ---------- */
 .empty-jobs {
   padding: 32px;
   text-align: center;
   color: var(--muted);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px dashed var(--line-strong);
   border-radius: 8px;
 }
 .empty-jobs a {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-weight: 600;
 }
 
 /* ---------- Table ---------- */
 .table-scroll {
   overflow-x: auto; /* wide table scrolls inside this box, not the whole page */
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
+  box-shadow: var(--shadow);
 }
 .table-scroll table {
   border: none;
@@ -64,6 +85,7 @@
 }
 .jobs-table td.total {
   font-weight: 600;
+  color: var(--gold-text);
 }
 
 /* ---------- Row buttons ---------- */
@@ -79,6 +101,11 @@
 button.danger-text {
   color: var(--danger);
 }
+button.danger-text:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
+}
 
 /* ---------- Edit and delete popups ---------- */
 .edit-ro {
@@ -86,6 +113,7 @@ button.danger-text {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -105,9 +133,22 @@ button.danger-text {
 .delete-summary {
   margin: 0;
   padding: 10px 12px;
-  background: var(--gold-wash);
-  border-left: 3px solid var(--gold);
+  background: var(--danger-bg);
+  border-left: 3px solid var(--danger-solid);
   border-radius: 4px;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+
+/* Delete button in the Home table rows: same look as the References Delete */
+button.secondary.sheet-row-btn.sheet-row-btn-danger {
+  color: var(--danger);
+  border-color: var(--line-strong); /* normal border, not red */
+  padding: 5px 10px;
+  font-size: 13px;
+}
+button.secondary.sheet-row-btn.sheet-row-btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
 }

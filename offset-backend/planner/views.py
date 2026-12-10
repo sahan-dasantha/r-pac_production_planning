@@ -123,6 +123,22 @@ class ReferenceViewSet(viewsets.ModelViewSet):
                 reference=ref, changes=changes, changed_by=self.request.user
             )
 
+        # The Machine of the References tab is the "usual machine" of the Job Plans
+        # tab. When it changes, every saved job plan of this reference that was
+        # still using the OLD usual machine follows the change. A plan whose
+        # machine the planner chose differently is left as it is.
+        old_machine, new_machine = old["default_machine"], ref.default_machine
+        if old_machine and new_machine and old_machine != new_machine:
+            for job in ref.jobs.filter(machine=old_machine):
+                job.machine = new_machine
+                job.save()  # also refreshes the job's "last updated" time
+                log_job(
+                    job, "edited",
+                    {"machine": [old_machine, new_machine],
+                     "reason": "the machine of its reference was changed"},
+                    self.request.user,
+                )
+
     def destroy(self, request, *args, **kwargs):
         ref = self.get_object()
         count = ref.jobs.count()
@@ -255,13 +271,46 @@ class BatchViewSet(
 
     def destroy(self, request, *args, **kwargs):
         """
-        DELETE /api/batches/<id>/  ->  remove the sheet from the Planning batch list.
+        DELETE /api/batches/<id>/?mode=sheet   (the default)
+            Only the sheet is removed from the Planning batch list. NOTHING is
+            deleted: its orders, every edit made in the Home table and all saved
+            job plans stay in the database (the sheet is marked as archived).
 
-        NOTHING is deleted: the sheet, its orders, every edit made in the Home
-        table and all saved job plans stay in the database. The sheet is only
-        marked as archived, so it no longer shows in the list.
+        DELETE /api/batches/<id>/?mode=all
+            ONLY this sheet is deleted, with its rows in the Home table. The other
+            uploaded sheets are not touched. A row that is also in another sheet
+            (the same work ticket number was uploaded twice) stays in the table,
+            because that other sheet still has it. An order with a saved job plan
+            is kept for the plan (it shows on the Job plans tab under "Plans of
+            deleted sheets").
+            Returns {"deleted_rows": N, "shared_rows": S, "kept_plans": M}.
         """
         batch = self.get_object()
+        mode = request.query_params.get("mode", "sheet")
+
+        if mode == "all":
+            from .report import remove_from_sheet  # here, to avoid a circular import
+
+            backfill_entries()
+            removed = shared = kept = 0
+            with transaction.atomic():
+                for entry in list(batch.entries.select_related("order")):
+                    also_elsewhere = (
+                        BatchOrder.objects.filter(order_id=entry.order_id)
+                        .exclude(batch_id=batch.id).exists()
+                    )
+                    # takes the order out of THIS sheet only (see remove_from_sheet)
+                    if remove_from_sheet(entry, batch.id):
+                        kept += 1
+                    if also_elsewhere:
+                        shared += 1
+                    else:
+                        removed += 1
+                batch.delete()
+            return Response(
+                {"deleted_rows": removed, "shared_rows": shared, "kept_plans": kept}
+            )
+
         batch.archived = True
         batch.save(update_fields=["archived"])
         return Response({"archived": True})
@@ -312,9 +361,8 @@ class BatchViewSet(
         """
         if pk == "all":
             orders, seen = [], set()
-            entries = BatchOrder.objects.select_related("order__job").order_by(
-                "batch__uploaded_at", "batch_id", "position"
-            )
+            # In the order the rows were added (the same order as the Home table).
+            entries = BatchOrder.objects.select_related("order__job").order_by("id")
             for entry in entries:
                 if entry.order_id in seen:
                     continue  # an order that is in several sheets is listed once
