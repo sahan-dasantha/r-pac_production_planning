@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   addSheetRow,
   deleteSheetRow,
@@ -134,6 +134,9 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
   const [fieldErrors, setFieldErrors] = useState({}); // {column key: message}
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // The Balance box of the edit form: Quantity - FG. It is not saved on its own:
+  // typing a Balance changes the FG (FG = Quantity - Balance), and the other way round.
+  const [balanceDraft, setBalanceDraft] = useState("");
 
   // ---------- Add a new work ticket (a new row) ----------
   const [addOpen, setAddOpen] = useState(false);
@@ -259,11 +262,45 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
       values[c.key] = String(row[c.key] ?? "");
     });
     setDraft(values);
+    setBalanceDraft(balanceOf(values));
     setFieldErrors({});
     setFormError("");
     setNotice("");
     setRowError("");
     setEditRow(row);
+  }
+
+  // Balance = Quantity - FG (empty while the FG or the quantity is not filled in).
+  function balanceOf(values) {
+    const qty = Number(values.quantity);
+    if (values.fg === "" || values.fg === undefined) return "";
+    if (values.quantity === "" || !Number.isFinite(qty)) return "";
+    return String(qty - Number(values.fg));
+  }
+
+  // A box of the edit form was changed. FG and Quantity also update the Balance box.
+  function changeDraft(key, value) {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    if (key === "fg" || key === "quantity") setBalanceDraft(balanceOf(next));
+  }
+
+  // The Balance box was changed: the FG becomes Quantity - Balance.
+  function changeBalance(text) {
+    setBalanceDraft(text);
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      setDraft((prev) => ({ ...prev, fg: "" })); // no balance = FG unknown
+      return;
+    }
+    const qty = Number(draft.quantity);
+    if (
+      /^-?\d+$/.test(trimmed) &&
+      draft.quantity !== "" &&
+      Number.isFinite(qty)
+    ) {
+      setDraft((prev) => ({ ...prev, fg: String(qty - Number(trimmed)) }));
+    }
   }
 
   async function saveEdit(e) {
@@ -564,7 +601,7 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
             </p>
             {canAdd && (
               <button type="button" onClick={openAdd}>
-                + Add New Work Ticket
+                + Add new work ticket
               </button>
             )}
           </div>
@@ -698,7 +735,7 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
                         {c.label}
                       </th>
                     ))}
-                    <th className="sheet-actions-col"> </th>
+                    <th className="sheet-actions-col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -872,57 +909,68 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
 
             <div className="sheet-modal-grid">
               {editable.map((c, i) => (
-                <label key={c.key} className="sheet-field">
-                  <span>{c.label}</span>
-                  {c.key === "hold_status" ? (
-                    // Hold/Unhold is a drop-down, so it cannot be mistyped.
-                    <select
-                      value={draft[c.key] ?? ""}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          [c.key]: e.target.value,
-                        }))
-                      }
-                      disabled={saving}
-                    >
-                      <option value=""></option>
-                      <option value="Hold">Hold</option>
-                      <option value="Unhold">Unhold</option>
-                      {/* an older value that is neither: keep it selectable */}
-                      {draft[c.key] &&
-                        !["Hold", "Unhold"].includes(draft[c.key]) && (
-                          <option value={draft[c.key]}>{draft[c.key]}</option>
-                        )}
-                    </select>
-                  ) : (
-                    <input
-                      type={inputType(c.kind)}
-                      step={
-                        c.kind === "money2" ||
-                        c.kind === "money6" ||
-                        c.kind === "percent"
-                          ? "any"
-                          : undefined
-                      }
-                      min={isNumber(c.kind) ? "0" : undefined}
-                      value={draft[c.key] ?? ""}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          [c.key]: e.target.value,
-                        }))
-                      }
-                      autoFocus={i === 0}
-                      disabled={saving}
-                    />
+                <Fragment key={c.key}>
+                  <label className="sheet-field">
+                    <span>{c.label}</span>
+                    {c.key === "hold_status" ? (
+                      // Hold/Unhold is a drop-down, so it cannot be mistyped.
+                      <select
+                        value={draft[c.key] ?? ""}
+                        onChange={(e) => changeDraft(c.key, e.target.value)}
+                        disabled={saving}
+                      >
+                        <option value=""></option>
+                        <option value="Hold">Hold</option>
+                        <option value="Unhold">Unhold</option>
+                        {/* an older value that is neither: keep it selectable */}
+                        {draft[c.key] &&
+                          !["Hold", "Unhold"].includes(draft[c.key]) && (
+                            <option value={draft[c.key]}>{draft[c.key]}</option>
+                          )}
+                      </select>
+                    ) : (
+                      <input
+                        type={inputType(c.kind)}
+                        step={
+                          c.kind === "money2" ||
+                          c.kind === "money6" ||
+                          c.kind === "percent"
+                            ? "any"
+                            : undefined
+                        }
+                        min={isNumber(c.kind) ? "0" : undefined}
+                        value={draft[c.key] ?? ""}
+                        onChange={(e) => changeDraft(c.key, e.target.value)}
+                        autoFocus={i === 0}
+                        disabled={saving}
+                      />
+                    )}
+                    {fieldErrors[c.key] && (
+                      <span className="sheet-field-error">
+                        {fieldErrors[c.key]}
+                      </span>
+                    )}
+                  </label>
+
+                  {/* Balance = Quantity - FG. Editing it changes the FG. */}
+                  {c.key === "fg" && (
+                    <label className="sheet-field">
+                      <span>Balance</span>
+                      <input
+                        type="number"
+                        step="1"
+                        value={balanceDraft}
+                        onChange={(e) => changeBalance(e.target.value)}
+                        disabled={saving}
+                      />
+                      {fieldErrors.fg && (
+                        <span className="sheet-field-error">
+                          {fieldErrors.fg}
+                        </span>
+                      )}
+                    </label>
                   )}
-                  {fieldErrors[c.key] && (
-                    <span className="sheet-field-error">
-                      {fieldErrors[c.key]}
-                    </span>
-                  )}
-                </label>
+                </Fragment>
               ))}
             </div>
 
