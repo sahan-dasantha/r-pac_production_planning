@@ -139,3 +139,16 @@ button.danger-text:hover:not(:disabled) {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+/* Delete button in the Home table rows: same look as the References Delete */
+button.secondary.sheet-row-btn.sheet-row-btn-danger {
+  color: var(--danger);
+  border-color: var(--line-strong); /* normal border, not red */
+  padding: 5px 10px;
+  font-size: 13px;
+}
+button.secondary.sheet-row-btn.sheet-row-btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
+}
