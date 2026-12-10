@@ -315,7 +315,7 @@ export default function Mainsheet() {
       {/* Title, job count and the download button */}
       <div className="page-head">
         <div>
-          <h2>Job plans</h2>
+          <h2>Main Sheet</h2>
           <p className="page-sub" style={{ fontWeight: 600 }}>
             {today}
           </p>

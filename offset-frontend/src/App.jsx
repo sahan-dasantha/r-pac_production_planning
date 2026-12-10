@@ -73,9 +73,9 @@ export default function App() {
         >
           <Route index element={<Home />} />
           {/* Plan orders: step through a sheet and plan each order */}
-          <Route path="plan" element={<JobPlans />} />
+          <Route path="job-plan" element={<JobPlans />} />
           {/* Job plans: the table of saved plans (edit, delete, Excel) */}
-          <Route path="job-plans" element={<MainSheet />} />
+          <Route path="main-sheet" element={<MainSheet />} />
           {/* NEW: the planned jobs of each day (view, download) */}
           <Route path="files" element={<Files />} />
           <Route path="references" element={<References />} />
