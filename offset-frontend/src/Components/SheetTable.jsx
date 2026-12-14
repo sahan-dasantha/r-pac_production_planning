@@ -619,49 +619,33 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
           {notice}
         </div>
       )}
-      {/* Floating Undo bar: fixed to the screen so it is visible wherever
-          the page is scrolled */}
+
+      {/* Undo bar (inline, matching Main Sheet design) */}
       {undo && (
         <div
+          className="flash"
           role="status"
-          style={{
-            position: "fixed",
-            left: "50%",
-            bottom: 24,
-            transform: "translateX(-50%)",
-            zIndex: 1000,
-            display: "flex",
-            alignItems: "center",
-            gap: 14,
-            padding: "12px 18px",
-            background: "#222",
-            color: "#fff",
-            borderRadius: 8,
-            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-          }}
+          style={{ display: "flex", alignItems: "center", gap: 12 }}
         >
           <span>
             {undo.rows.length === 1
               ? `Order ${undo.rows[0].so_number} deleted.`
               : `${count(undo.rows.length)} orders deleted.`}
           </span>
+          <button type="button" className="secondary" onClick={handleUndo}>
+            Undo
+          </button>
           <button
             type="button"
-            onClick={handleUndo}
-            style={{
-              background: "#fff",
-              color: "#222",
-              border: "none",
-              borderRadius: 6,
-              padding: "6px 14px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className="secondary"
+            aria-label="Dismiss"
+            onClick={() => commitPending()}
           >
-            Undo
+            ✕
           </button>
         </div>
       )}
+
       {loading && <div className="sheet-table-empty">Loading the sheet...</div>}
 
       {report && !loading && (
