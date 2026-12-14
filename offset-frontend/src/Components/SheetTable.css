@@ -272,11 +272,18 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Force the Delete selected button to be a solid red with white text,
+   overriding any global button styles or light theme variables. */
 .sheet-table-selbar .sheet-selbar-delete {
-  font-weight: 600;
-  color: #fff;
-  background: var(--danger, #b3261e);
-  border-color: var(--danger, #b3261e);
+  font-weight: 600 !important;
+  color: #fff !important;
+  background: var(--danger-solid, #d9534f) !important;
+  border: 1px solid var(--danger-solid, #d9534f) !important;
+}
+.sheet-table-selbar .sheet-selbar-delete:hover:not(:disabled) {
+  background: var(--danger, #c9302c) !important;
+  border-color: var(--danger, #c9302c) !important;
 }
 .sheet-table-selbar .sheet-selbar-delete:disabled {
   opacity: 0.6;
@@ -464,4 +471,22 @@
   height: 15px;
   margin: 0 !important;
   vertical-align: middle;
+}
+
+/* Delete button in the Home table rows: the same look as the References Delete
+   (red text, normal border, soft red background on hover) */
+.sheet-table-card
+  .sheet-table
+  td.sheet-actions-col
+  button.sheet-row-btn.sheet-row-btn-danger {
+  color: var(--danger);
+  border-color: var(--line-strong);
+}
+.sheet-table-card
+  .sheet-table
+  td.sheet-actions-col
+  button.sheet-row-btn.sheet-row-btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
 }

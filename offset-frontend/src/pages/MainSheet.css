@@ -140,15 +140,31 @@ button.danger-text:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-/* Delete button in the Home table rows: same look as the References Delete */
-button.secondary.sheet-row-btn.sheet-row-btn-danger {
-  color: var(--danger);
-  border-color: var(--line-strong); /* normal border, not red */
+/* ---------- Ticked rows and the "selected" bar (dark theme) ---------- */
+/* The bar shown while rows are ticked */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+}
+.selection-bar button {
   padding: 5px 10px;
   font-size: 13px;
 }
-button.secondary.sheet-row-btn.sheet-row-btn-danger:hover:not(:disabled) {
-  background: var(--danger-bg);
-  border-color: var(--danger-solid);
-  color: var(--danger);
+
+/* A ticked row: a soft gold tint, the text stays readable */
+.jobs-table tr.ticked td {
+  background: var(--gold-wash);
+}
+.jobs-table tr.ticked:hover td {
+  background: var(--gold-tint);
 }

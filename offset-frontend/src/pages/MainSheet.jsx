@@ -404,21 +404,19 @@ export default function Mainsheet() {
       {/* Shown while at least one row is ticked */}
       {selectedJobs.length > 0 && (
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 12,
-            padding: "10px 14px",
-            position: "sticky",
-            top: 0,
-            zIndex: 5,
-            background: "#fff",
-            border: "1px solid #e6d9a8",
-            borderRadius: 8,
-          }}
+          className="selection-bar"
+          role="status"
+          style={{ display: "flex", alignItems: "center", gap: "10px" }}
         >
           <strong>{fmt(selectedJobs.length)} selected</strong>
+          <span style={{ flex: 1 }}></span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setSelectedIds(new Set())}
+          >
+            Clear selection
+          </button>
           <button
             type="button"
             className="secondary danger"
@@ -428,13 +426,6 @@ export default function Mainsheet() {
             }}
           >
             Delete selected
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setSelectedIds(new Set())}
-          >
-            Clear selection
           </button>
         </div>
       )}
@@ -503,11 +494,13 @@ export default function Mainsheet() {
                   {jobs.map((job) => (
                     <tr
                       key={job.id}
-                      className={isHeld(job) ? "on-hold" : undefined}
-                      style={
-                        selectedIds.has(job.id)
-                          ? { background: "#fdf3cf" }
-                          : undefined
+                      className={
+                        [
+                          isHeld(job) ? "on-hold" : "",
+                          selectedIds.has(job.id) ? "ticked" : "",
+                        ]
+                          .join(" ")
+                          .trim() || undefined
                       }
                     >
                       <td>
