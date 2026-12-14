@@ -403,8 +403,20 @@ export default function Mainsheet() {
 
       {/* Shown while at least one row is ticked */}
       {selectedJobs.length > 0 && (
-        <div className="selection-bar" role="status">
+        <div
+          className="selection-bar"
+          role="status"
+          style={{ display: "flex", alignItems: "center", gap: "10px" }}
+        >
           <strong>{fmt(selectedJobs.length)} selected</strong>
+          <span style={{ flex: 1 }}></span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setSelectedIds(new Set())}
+          >
+            Clear selection
+          </button>
           <button
             type="button"
             className="secondary danger"
@@ -414,13 +426,6 @@ export default function Mainsheet() {
             }}
           >
             Delete selected
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setSelectedIds(new Set())}
-          >
-            Clear selection
           </button>
         </div>
       )}
