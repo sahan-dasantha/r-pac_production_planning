@@ -12,6 +12,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from .monthly import to_monthly_layout
 
 from .excel import (
     SHEET_COLUMNS, ExcelReadError, SheetValidationError, build_jobs_workbook,
@@ -599,6 +600,7 @@ class JobViewSet(
         """GET /api/jobs/export/?batch=<id>  -> Excel file (all batches if no id)."""
         jobs = self.get_queryset()  # not paged, not searched: the whole batch
         content = build_jobs_workbook(jobs)
+        content = to_monthly_layout(content)   # NEW: re-lay the sheet into month blocks
         batch = request.query_params.get("batch")
         label = "deleted-sheets" if batch == "none" else "all"
         if batch and batch.isdigit():
