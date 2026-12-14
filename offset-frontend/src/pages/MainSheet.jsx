@@ -403,21 +403,7 @@ export default function Mainsheet() {
 
       {/* Shown while at least one row is ticked */}
       {selectedJobs.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 12,
-            padding: "10px 14px",
-            position: "sticky",
-            top: 0,
-            zIndex: 5,
-            background: "#fff",
-            border: "1px solid #e6d9a8",
-            borderRadius: 8,
-          }}
-        >
+        <div className="selection-bar" role="status">
           <strong>{fmt(selectedJobs.length)} selected</strong>
           <button
             type="button"
@@ -503,11 +489,13 @@ export default function Mainsheet() {
                   {jobs.map((job) => (
                     <tr
                       key={job.id}
-                      className={isHeld(job) ? "on-hold" : undefined}
-                      style={
-                        selectedIds.has(job.id)
-                          ? { background: "#fdf3cf" }
-                          : undefined
+                      className={
+                        [
+                          isHeld(job) ? "on-hold" : "",
+                          selectedIds.has(job.id) ? "ticked" : "",
+                        ]
+                          .join(" ")
+                          .trim() || undefined
                       }
                     >
                       <td>
