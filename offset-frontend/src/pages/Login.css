@@ -1,6 +1,7 @@
 /* =====================================================================
    LOGIN (src/pages/Login.css)
-   Dark page with two soft gold glows and a frosted card.
+   Page with two soft gold glows and a frosted card. Every colour comes from
+   theme.css, so the page follows the light and the dark mode.
    ===================================================================== */
 .login-page {
   min-height: 100vh;
@@ -54,20 +55,23 @@
 
 /* The card */
 .login-card {
+  /* The card colour: --glass from theme.css when it exists, otherwise the
+     theme's card colour (--surface) a little see-through. Light mode gives a
+     light card and dark mode a dark one, so the text is always readable. */
+  --card-bg: var(--glass, color-mix(in srgb, var(--surface) 85%, transparent));
+
   position: relative;
   z-index: 10;
   width: 100%;
   max-width: 440px;
   padding: 44px;
-  background: rgba(30, 26, 20, 0.78);
+  background: var(--card-bg);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--line-strong);
   border-top: 3px solid var(--gold);
   border-radius: 16px;
-  box-shadow:
-    0 25px 50px -12px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: var(--shadow);
 }
 
 .brand-header h1 {
@@ -238,7 +242,6 @@
     padding: 32px 24px;
     margin: 16px;
     border-radius: 14px;
-    background: var(--glass);
   }
   .brand-header h1 {
     font-size: 24px;
