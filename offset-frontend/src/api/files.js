@@ -22,3 +22,36 @@ export async function downloadDayExcel(date) {
   });
   return { blob: res.data, filename: `job-plans-${date}.xlsx` };
 }
+
+// GET /api/jobs/schedule/?batch=ID -> the monthly planning schedule (Excel file):
+// the Job plans cut into months by the order place date. All batches without an id.
+// Returns { blob, filename }; the server chooses the file name.
+export async function downloadScheduleExcel(batchId) {
+  const res = await api.get("/jobs/schedule/", {
+    params: batchId ? { batch: batchId } : {},
+    responseType: "blob", // the file, not JSON
+  });
+  const match = /filename="?([^";]+)"?/.exec(
+    res.headers["content-disposition"] || "",
+  );
+  return {
+    blob: res.data,
+    filename: match ? match[1] : "planning-schedule.xlsx",
+  };
+}
+
+// GET /api/jobs/export/?month=2026-08 -> the Excel file of ONE order place month
+// ("none" = the jobs that have no order place date). Returns { blob, filename }.
+export async function downloadMonthExcel(month) {
+  const res = await api.get("/jobs/export/", {
+    params: { month },
+    responseType: "blob", // the file, not JSON
+  });
+  const match = /filename="?([^";]+)"?/.exec(
+    res.headers["content-disposition"] || "",
+  );
+  return {
+    blob: res.data,
+    filename: match ? match[1] : `job-plans-${month}.xlsx`,
+  };
+}

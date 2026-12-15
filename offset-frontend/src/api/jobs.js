@@ -72,9 +72,13 @@ export const restoreJobs = (ids) =>
 
 // GET /api/jobs/export/?batch=ID -> the Excel file (all batches without an id).
 // Returns { blob, filename }; the server chooses the file name.
-export const downloadJobsExcel = async (batchId) => {
+export const downloadJobsExcel = async (batchId, month) => {
+  const params = {};
+  if (batchId) params.batch = batchId;
+  if (month) params.month = month;
+
   const res = await api.get("/jobs/export/", {
-    params: batchId ? { batch: batchId } : {},
+    params,
     responseType: "blob", // tells axios this is a file, not JSON text
   });
   const match = /filename="?([^";]+)"?/.exec(

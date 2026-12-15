@@ -168,3 +168,10 @@ button.danger-text:hover:not(:disabled) {
 .jobs-table tr.ticked:hover td {
   background: var(--gold-tint);
 }
+
+/* ---------- Download button at the end of each month's table ---------- */
+.month-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
