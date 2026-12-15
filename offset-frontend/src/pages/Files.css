@@ -52,6 +52,31 @@
   margin: 0 0 8px;
 }
 
+/* Safety net: keeps the View popup centred over the page even when
+   Dashboard.css has not been loaded yet (layout only, no colours). */
+.modal-backdrop:has(> .files-modal) {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.modal.files-modal {
+  max-height: 90vh;
+  overflow: hidden; /* only the table box inside scrolls */
+  display: flex;
+  flex-direction: column;
+}
+
+/* The table is as wide as its columns need (never squeezed into the popup),
+   so the extra columns scroll to the right instead of being cut off. */
+.files-jobs {
+  width: max-content;
+  min-width: 100%;
+}
+.files-jobs th,
 .files-jobs td {
   white-space: nowrap;
 }
@@ -66,8 +91,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The table scrolls inside the popup, not the whole page. */
+/* The table scrolls inside the popup (left/right and up/down), not the whole page. */
 .files-modal .table-scroll {
+  min-width: 0;
   overflow: auto;
   max-height: 55vh;
+}
+
+/* Keep the column titles visible while scrolling down. */
+.files-jobs thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface, #1c1a15);
 }
