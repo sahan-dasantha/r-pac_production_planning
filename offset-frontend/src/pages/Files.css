@@ -13,6 +13,16 @@
   white-space: nowrap;
 }
 
+/* The Download button (3rd column) is red, like the Delete button on References. */
+.files-table td:nth-child(3) button {
+  color: var(--danger);
+}
+.files-table td:nth-child(3) button:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
+}
+
 /* The popup is wider than the other popups because it holds a table. */
 .modal.files-modal {
   width: min(1500px, 100%);
