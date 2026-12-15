@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { downloadMonthExcel } from "../api/files";
-import {
-  deleteJob,
-  downloadJobsExcel,
-  listJobs,
-  restoreJobs,
-} from "../api/jobs";
+import { deleteJob, listJobs, restoreJobs } from "../api/jobs";
 import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import JobEditModal from "../Components/JobEditModal";
 import { isoToDisplay } from "../utils/dates";
@@ -88,7 +83,7 @@ export default function Mainsheet() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  // What is being prepared for download: "all", a month id such as "2026-08", or null.
+  // The month being prepared for download, such as "2026-08" (null when none).
   const [downloadingMonth, setDownloadingMonth] = useState(null);
 
   // ---------- Edit / delete state ----------
@@ -290,17 +285,14 @@ export default function Mainsheet() {
     }
   }
 
-  // ---------- Download an Excel file ----------
-  // id = "all" -> every job plan; id = "2026-08" (or "none") -> that month only.
+  // ---------- Download the Excel file of ONE month ----------
+  // id = "2026-08", or "none" for the jobs without an order place date.
   async function handleDownload(id) {
     setDownloadingMonth(id);
     setError("");
     try {
       // 1. Ask the backend for the file (the login token is attached for us).
-      const { blob, filename } =
-        id === "all"
-          ? await downloadJobsExcel(null)
-          : await downloadMonthExcel(id);
+      const { blob, filename } = await downloadMonthExcel(id);
 
       // 2. Turn the file into a temporary link and click it,
       //    which makes the browser save the file.
@@ -339,7 +331,7 @@ export default function Mainsheet() {
 
   return (
     <>
-      {/* Title, job count and the download button */}
+      {/* Title and job count */}
       <div className="page-head">
         <div>
           <h2>Main Sheet</h2>
@@ -352,18 +344,6 @@ export default function Mainsheet() {
               : `${fmt(data.count)} planned ${data.count === 1 ? "job" : "jobs"}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => handleDownload("all")}
-          disabled={downloadingMonth !== null || data.count === 0 || searching}
-          title={
-            searching
-              ? "Clear the search to download all the job plans"
-              : undefined
-          }
-        >
-          {downloadingMonth === "all" ? "Preparing..." : "Download Excel"}
-        </button>
       </div>
 
       {/* Search box */}
