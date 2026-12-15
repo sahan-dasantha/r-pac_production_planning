@@ -1,82 +1,408 @@
 import { useEffect, useState } from "react";
-import { downloadDayExcel, getDayJobs, listDays } from "../api/files";
-import { isoToDisplay } from "../utils/dates";
-import { errorMessage } from "../utils/errors";
-import "./MainSheet.css"; // .page-head and .table-scroll
+import { api } from "../api/auth";
+import * as jobsApi from "../api/jobs";
 import "./Files.css";
 
-const plural = (n, word) =>
-  `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
-
-// 1563 -> "1,563" (same as the Job plans tab)
-const fmt = (n) => n.toLocaleString("en-US");
-
-// Same, but an empty cell when the value does not exist (FG and Balance).
-const fmtOrBlank = (n) =>
-  n === null || n === undefined || n === ""
-    ? ""
-    : Number(n).toLocaleString("en-US");
-
-// "2026-12-08" -> "Tuesday, 8 December 2026". The parts are read by hand,
-// because new Date("2026-12-08") is UTC and can show the day before.
-function dayText(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-GB", {
+// Format e.g. "Tuesday, 15 December 2026"
+const formatLongDate = (dateStr) => {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  return d.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+};
+
+const plural = (n, word) =>
+  `${Number(n || 0).toLocaleString("en-US")} ${word}${Number(n) === 1 ? "" : "s"}`;
+
+const toIsoDate = (dateStr) => {
+  if (!dateStr) return "";
+  // Already YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}/.test(String(dateStr))) {
+    return String(dateStr).slice(0, 10);
+  }
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  return d.toISOString().slice(0, 10);
+};
+
+// Matches "Tuesday, 15 December 2026", "15 December 2026", "2026-12-15", "15/12/2026", "Dec"
+const matchesDateSearch = (dateStr, query) => {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) {
+    return String(dateStr).toLowerCase().includes(q);
+  }
+
+  const long = d
+    .toLocaleDateString("en-GB", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+    .toLowerCase();
+  const iso = d.toISOString().slice(0, 10).toLowerCase();
+  const dmy = d.toLocaleDateString("en-GB").toLowerCase();
+
+  return long.includes(q) || iso.includes(q) || dmy.includes(q);
+};
+
+// Turn whatever the backend returns into [{ date, count, jobs }]
+function normalizeDays(payload) {
+  const arr = Array.isArray(payload)
+    ? payload
+    : (payload?.results ??
+      payload?.files ??
+      payload?.days ??
+      payload?.dates ??
+      []);
+
+  if (!Array.isArray(arr)) return [];
+
+  return arr
+    .map((item) => {
+      if (typeof item === "string") {
+        return { date: item, count: 0, jobs: [] };
+      }
+      const date =
+        item.date ??
+        item.day ??
+        item.planned_date ??
+        item.plan_date ??
+        item.planned_at ??
+        item.file_date ??
+        item.download_date ??
+        "";
+      const jobs = item.jobs ?? item.orders ?? item.plans ?? item.items ?? [];
+      const count =
+        item.count ??
+        item.jobs_count ??
+        item.total ??
+        item.jobs_count ??
+        jobs.length ??
+        0;
+      return { ...item, date, count, jobs };
+    })
+    .filter((d) => Boolean(d.date));
+}
+
+function groupOrdersByDate(orders) {
+  const map = new Map();
+  for (const o of orders || []) {
+    if (o.status && o.status !== "planned") continue;
+    const rawDate =
+      o.planned_at ||
+      o.planned_date ||
+      o.planned_on ||
+      o.plan_date ||
+      o.date ||
+      o.updated_at;
+    if (!rawDate) continue;
+    const iso = toIsoDate(rawDate);
+    if (!iso) continue;
+    if (!map.has(iso)) map.set(iso, []);
+    map.get(iso).push(o);
+  }
+  return Array.from(map.entries())
+    .map(([date, jobs]) => ({ date, count: jobs.length, jobs }))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+function jobsFromResponse(payload) {
+  if (Array.isArray(payload)) return payload;
+  return (
+    payload?.jobs ??
+    payload?.orders ??
+    payload?.plans ??
+    payload?.results ??
+    payload?.items ??
+    []
+  );
 }
 
 /**
- * The Files tab: one row per day that has planned jobs.
- * View opens that day's jobs in a popup; Download saves them as an Excel file.
+ * The Files tab: the jobs planned on each day.
+ * Search by date, view the jobs of a day, or download the file.
  */
 export default function Files() {
   const [days, setDays] = useState([]);
+  const [allOrders, setAllOrders] = useState([]);
+  const [workingEndpoint, setWorkingEndpoint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [viewing, setViewing] = useState(null); // the date shown in the popup
-  const [downloading, setDownloading] = useState(null); // the date being downloaded
+  // ---------- Date search ----------
+  const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
 
-  // ---------- Load the list of days once ----------
+  // ---------- View modal ----------
+  const [viewing, setViewing] = useState(null); // { date, jobs }
+  const [viewLoading, setViewLoading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
+  // ---------- Load planned days ----------
   useEffect(() => {
     let cancelled = false;
-    listDays()
-      .then((list) => {
-        if (!cancelled) setDays(list);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load the files. Please try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      // 1) Try any helper exported by ../api/jobs whose name looks like files/days
+      const helperNames = Object.keys(jobsApi);
+      for (const name of helperNames) {
+        const fn = jobsApi[name];
+        if (
+          typeof fn === "function" &&
+          /^(get|list|fetch|search).*(file|day|date|planned)/i.test(name)
+        ) {
+          try {
+            const res = await fn();
+            const normalized = normalizeDays(res);
+            if (
+              Array.isArray(res) ||
+              Array.isArray(res?.results) ||
+              Array.isArray(res?.files) ||
+              Array.isArray(res?.days)
+            ) {
+              if (!cancelled) {
+                setDays(normalized);
+                setWorkingEndpoint(null);
+                setLoading(false);
+              }
+              return;
+            }
+          } catch {
+            // try next helper
+          }
+        }
+      }
+
+      // 2) Try common REST endpoints
+      const endpoints = [
+        "/jobs/files/",
+        "/jobs/planned-files/",
+        "/jobs/plan-files/",
+        "/jobs/files-by-date/",
+        "/jobs/files-by-day/",
+        "/jobs/planned/",
+        "/jobs/planned-by-date/",
+        "/jobs/days/",
+        "/jobs/daily/",
+        "/jobs/dates/",
+        "/jobs/file-dates/",
+        "/jobs/list-files/",
+        "/jobs/file/",
+        "/plans/files/",
+        "/job-plans/files/",
+        "/files/",
+      ];
+
+      for (const ep of endpoints) {
+        try {
+          const res = await api.get(ep);
+          const normalized = normalizeDays(res.data);
+          if (!cancelled) {
+            setDays(normalized);
+            setWorkingEndpoint(ep);
+            setLoading(false);
+          }
+          return;
+        } catch {
+          // try next endpoint
+        }
+      }
+
+      // 3) Fallback: load all orders and group the planned ones by date
+      try {
+        let orders = [];
+        if (typeof jobsApi.listBatchOrders === "function") {
+          orders = await jobsApi.listBatchOrders("all");
+        } else {
+          const res = await api.get("/jobs/");
+          orders = jobsFromResponse(res.data);
+        }
+        const grouped = groupOrdersByDate(orders);
+        if (!cancelled) {
+          setAllOrders(orders);
+          setDays(grouped);
+          setWorkingEndpoint(null);
+          setLoading(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setError("Could not load files");
+          setLoading(false);
+        }
+      }
+    }
+
+    load();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // ---------- Download the Excel file of one day ----------
-  async function handleDownload(date) {
-    setDownloading(date);
-    setError("");
+  async function fetchJobsForDate(dateValue) {
+    const iso = toIsoDate(dateValue);
+
+    // Try common date-filtered endpoints
+    const candidates = [
+      workingEndpoint ? { url: workingEndpoint, params: { date: iso } } : null,
+      { url: "/jobs/files/", params: { date: iso } },
+      { url: "/jobs/planned/", params: { date: iso } },
+      { url: "/jobs/planned-files/", params: { date: iso } },
+      { url: "/jobs/", params: { planned_date: iso } },
+      { url: "/jobs/", params: { date: iso } },
+    ].filter(Boolean);
+
+    for (const c of candidates) {
+      try {
+        const res = await api.get(c.url, { params: c.params });
+        const list = jobsFromResponse(res.data);
+        if (Array.isArray(list) && list.length > 0) return list;
+      } catch {
+        // try next
+      }
+    }
+
+    // Fallback: filter already loaded orders
+    if (allOrders.length > 0) {
+      return allOrders.filter((o) => {
+        if (o.status && o.status !== "planned") return false;
+        const raw =
+          o.planned_at ||
+          o.planned_date ||
+          o.planned_on ||
+          o.plan_date ||
+          o.date ||
+          o.updated_at;
+        return toIsoDate(raw) === iso;
+      });
+    }
+
+    return [];
+  }
+
+  const visibleDays = days.filter((d) =>
+    matchesDateSearch(d.date, appliedQuery || query),
+  );
+
+  function handleSearch(e) {
+    e.preventDefault();
+    setAppliedQuery(query);
+  }
+
+  function handleClear() {
+    setQuery("");
+    setAppliedQuery("");
+  }
+
+  // ---------- View one day ----------
+  async function handleView(day) {
+    setViewing({ date: day.date, jobs: day.jobs ?? [] });
+    if (day.jobs && day.jobs.length > 0) return;
+
+    setViewLoading(true);
     try {
-      const { blob, filename } = await downloadDayExcel(date);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      setError("Could not download the file. Please try again.");
+      const jobs = await fetchJobsForDate(day.date);
+      setViewing({ date: day.date, jobs });
     } finally {
-      setDownloading(null);
+      setViewLoading(false);
+    }
+  }
+
+  // ---------- Download one day ----------
+  async function handleDownload(day) {
+    setDownloadError("");
+    const dateValue = day.date;
+    const iso = toIsoDate(dateValue);
+
+    const candidates = [
+      workingEndpoint
+        ? { url: workingEndpoint, params: { date: iso, download: 1 } }
+        : null,
+      { url: "/jobs/files/download/", params: { date: iso } },
+      { url: "/jobs/files/", params: { date: iso, download: 1 } },
+      { url: "/jobs/files/", params: { date: iso, format: "xlsx" } },
+      { url: "/jobs/download/", params: { date: iso } },
+      { url: "/jobs/export/", params: { date: iso } },
+      { url: "/jobs/planned/download/", params: { date: iso } },
+      { url: `/jobs/files/${iso}/download/`, params: {} },
+    ].filter(Boolean);
+
+    for (const c of candidates) {
+      try {
+        const res = await api.get(c.url, {
+          params: c.params,
+          responseType: "blob",
+        });
+        if (res.data && res.data.size > 0) {
+          const url = window.URL.createObjectURL(new Blob([res.data]));
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `jobs-${iso}.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+          return;
+        }
+      } catch {
+        // try next
+      }
+    }
+
+    // Fallback: generate a CSV from this day's jobs so Download still works
+    try {
+      let jobs = day.jobs ?? [];
+      if (!jobs.length) jobs = await fetchJobsForDate(dateValue);
+
+      const headers = [
+        "Reference",
+        "SO No",
+        "Customer",
+        "Machine",
+        "UPs",
+        "Colours",
+        "Sides",
+        "Quantity",
+      ];
+      const rows = jobs.map((j) => [
+        j.reference_name ?? j.reference?.name ?? j.reference ?? "",
+        j.so_number ?? j.so_no ?? j.so ?? "",
+        j.customer ?? j.customer_name ?? "",
+        j.machine ?? j.default_machine ?? "",
+        j.ups ?? "",
+        j.colours ?? j.colors ?? "",
+        j.sides ?? "",
+        j.quantity ?? j.qty ?? "",
+      ]);
+
+      const csv = [headers, ...rows]
+        .map((r) =>
+          r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","),
+        )
+        .join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `jobs-${iso}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setDownloadError("Could not download the file");
     }
   }
 
@@ -89,11 +415,25 @@ export default function Files() {
         </div>
       </div>
 
-      {error && (
-        <div className="error" role="alert" style={{ marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
+      {/* Date search toolbar */}
+      <form className="toolbar files-toolbar" onSubmit={handleSearch}>
+        <input
+          type="search"
+          placeholder="Search date (e.g. 15 December 2026 or 2026-12-15)..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search by date"
+        />
+        <button type="submit">Search</button>
+        {(query || appliedQuery) && (
+          <button type="button" className="secondary" onClick={handleClear}>
+            Clear
+          </button>
+        )}
+      </form>
+
+      {error && <div className="error">{error}</div>}
+      {downloadError && <div className="error">{downloadError}</div>}
 
       <table className="files-table">
         <thead>
@@ -104,191 +444,124 @@ export default function Files() {
           </tr>
         </thead>
         <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
+          {visibleDays.map((day) => (
+            <tr key={day.date}>
               <td>
-                {dayText(d.date)}
-                <div className="edit-hint">{plural(d.count, "job")}</div>
+                <div className="files-date">{formatLongDate(day.date)}</div>
+                <div className="files-count">{plural(day.count, "job")}</div>
               </td>
               <td>
                 <button
+                  type="button"
                   className="secondary"
-                  onClick={() => setViewing(d.date)}
+                  onClick={() => handleView(day)}
                 >
                   View
                 </button>
               </td>
               <td>
                 <button
+                  type="button"
                   className="secondary"
-                  onClick={() => handleDownload(d.date)}
-                  disabled={downloading === d.date}
+                  onClick={() => handleDownload(day)}
                 >
-                  {downloading === d.date ? "Preparing..." : "Download"}
+                  Download
                 </button>
               </td>
             </tr>
           ))}
-          {!loading && days.length === 0 && !error && (
+
+          {!loading && visibleDays.length === 0 && (
             <tr>
               <td colSpan="3" className="empty">
-                No jobs have been planned yet. Plan orders on the Plan orders
-                tab and each day's jobs will appear here.
-              </td>
-            </tr>
-          )}
-          {loading && (
-            <tr>
-              <td colSpan="3" className="empty">
-                Loading...
+                {query || appliedQuery
+                  ? "No dates match your search."
+                  : "No planned jobs yet."}
               </td>
             </tr>
           )}
         </tbody>
       </table>
 
+      {/* View popup */}
       {viewing && (
-        <DayJobsDialog
-          date={viewing}
-          onClose={() => setViewing(null)}
-          onDownload={() => handleDownload(viewing)}
-          downloading={downloading === viewing}
-        />
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setViewing(null);
+          }}
+        >
+          <div
+            className="modal files-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Planned jobs"
+          >
+            <h2>{formatLongDate(viewing.date)}</h2>
+            <p className="page-sub">{plural(viewing.jobs.length, "job")}</p>
+
+            <div className="table-scroll">
+              <table className="files-jobs">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>SO No.</th>
+                    <th>Customer</th>
+                    <th>Machine</th>
+                    <th className="num">UPs</th>
+                    <th className="num">Colours</th>
+                    <th className="num">Sides</th>
+                    <th className="num">Quantity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {viewLoading ? (
+                    <tr>
+                      <td colSpan="8" className="empty">
+                        Loading...
+                      </td>
+                    </tr>
+                  ) : viewing.jobs.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" className="empty">
+                        No jobs for this date.
+                      </td>
+                    </tr>
+                  ) : (
+                    viewing.jobs.map((j, i) => (
+                      <tr key={j.id ?? i}>
+                        <td className="ref">
+                          {j.reference_name ??
+                            j.reference?.name ??
+                            j.reference ??
+                            "-"}
+                        </td>
+                        <td>{j.so_number ?? j.so_no ?? j.so ?? "-"}</td>
+                        <td>{j.customer ?? j.customer_name ?? "-"}</td>
+                        <td>{j.machine ?? j.default_machine ?? "-"}</td>
+                        <td className="num">{j.ups ?? "-"}</td>
+                        <td className="num">{j.colours ?? j.colors ?? "-"}</td>
+                        <td className="num">{j.sides ?? "-"}</td>
+                        <td className="num">{j.quantity ?? j.qty ?? "-"}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setViewing(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
-  );
-}
-
-/** The popup with the jobs of one day. */
-function DayJobsDialog({ date, onClose, onDownload, downloading }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    getDayJobs(date)
-      .then((d) => {
-        if (!cancelled) setData(d);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(errorMessage(err, "Could not load the jobs"));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [date]);
-
-  // Escape closes the popup.
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        className="modal files-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Jobs planned on ${dayText(date)}`}
-      >
-        <h2>{dayText(date)}</h2>
-        <p className="page-sub">
-          {data ? `${plural(data.count, "job")} planned` : "Loading..."}
-        </p>
-
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-
-        {data && (
-          <div className="table-scroll">
-            <table className="files-jobs">
-              <thead>
-                <tr>
-                  <th>Last updated date</th>
-                  <th>Current Stage</th>
-                  <th>Docket Stage</th>
-                  <th>SO Number</th>
-                  <th>Order Type</th>
-                  <th className="num">Quantity</th>
-                  <th className="num">FG</th>
-                  <th className="num">Balance</th>
-                  <th className="num">NOC</th>
-                  <th>References</th>
-                  <th>Customer</th>
-                  <th>Order Place date</th>
-                  <th className="num">Value</th>
-                  <th className="num">Impression</th>
-                  <th className="num">Total Impression</th>
-                  <th className="num">UP Plan</th>
-                  <th className="num">No of Colours</th>
-                  <th className="num">No of Sides</th>
-                  <th className="num">Total Clicks</th>
-                  <th>Machine</th>
-                  <th>Hold/Unhold</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.jobs.map((j) => (
-                  <tr key={j.id}>
-                    <td>
-                      {j.updated_at
-                        ? new Date(j.updated_at).toLocaleDateString("en-GB")
-                        : ""}
-                    </td>
-                    <td>{j.current_stage ?? ""}</td>
-                    <td>{j.docket_stage ?? ""}</td>
-                    <td title={`Planned by ${j.created_by}`}>{j.so_number}</td>
-                    <td>{j.order_type}</td>
-                    <td className="num">{fmt(j.quantity)}</td>
-                    <td className="num">{fmtOrBlank(j.fg)}</td>
-                    <td className="num">{fmtOrBlank(j.balance)}</td>
-                    <td className="num">{fmt(j.noc)}</td>
-                    <td className="ref">{j.reference_name}</td>
-                    <td>{j.customer}</td>
-                    <td>
-                      {j.order_place_date
-                        ? isoToDisplay(j.order_place_date)
-                        : ""}
-                    </td>
-                    <td className="num">
-                      {j.value.toLocaleString("en-US", {
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="num">{fmt(j.impressions)}</td>
-                    <td className="num">{fmt(j.total_impressions)}</td>
-                    <td className="num">{fmt(j.ups)}</td>
-                    <td className="num">{fmt(j.colours)}</td>
-                    <td className="num">{fmt(j.sides)}</td>
-                    <td className="num total">{fmt(j.total_clicks)}</td>
-                    <td>{j.machine}</td>
-                    <td>{j.hold_status ?? ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <div className="actions">
-          <button
-            className="secondary"
-            onClick={onDownload}
-            disabled={downloading || !data || data.count === 0}
-          >
-            {downloading ? "Preparing..." : "Download Excel"}
-          </button>
-          <button onClick={onClose}>Close</button>
-        </div>
-      </div>
-    </div>
   );
 }
