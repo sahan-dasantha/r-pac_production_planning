@@ -58,6 +58,17 @@
 
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "Poppins", "Inter", system-ui, sans-serif;
+
+  /* Job breakdown panel (used by Home.css) */
+  --panel: #d6e2fb; /* the panel itself */
+  --panel-text: var(--text);
+  --panel-heading: var(
+    --primary-deep
+  ); /* "Job breakdown" title, pill, Edit buttons */
+  --panel-edge: var(--primary); /* pill / Edit button border */
+  --tile: #f8faff; /* boxes inside the panel */
+  --tile-line: #aebfe6;
+  --tile-text: var(--muted);
 }
 
 :root[data-theme="dark"] {
@@ -98,6 +109,15 @@
 
   --shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.6);
   --overlay: rgba(2, 8, 22, 0.72);
+
+  /* Job breakdown panel (used by Home.css) */
+  --panel: #15233f;
+  --panel-text: var(--text);
+  --panel-heading: var(--primary-text);
+  --panel-edge: var(--primary-text);
+  --tile: #0d172c;
+  --tile-line: #2f4673;
+  --tile-text: var(--muted);
 }
 
 * {
