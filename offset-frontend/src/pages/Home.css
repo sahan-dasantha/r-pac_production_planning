@@ -13,11 +13,6 @@
    three order status colours are mapped once, in the variables below.
    ===================================================================== */
 .home {
-  --panel: #0f2a5c; /* navy breakdown panel (same in light and dark) */
-  --tile: #153573; /* boxes inside the panel */
-  --tile-line: #2a4f9c;
-  --tile-text: #bccaea;
-
   --st-pending: #9aa8c4; /* grey: not planned yet */
   --st-planned: var(--ok); /* green: planned */
   --st-planned-bg: var(--ok-bg);
@@ -414,9 +409,10 @@
 .breakdown {
   padding: 18px;
   background: var(--panel);
+  border: 1px solid var(--tile-line);
   border-bottom: 4px solid var(--accent);
   border-radius: 14px;
-  color: #fff;
+  color: var(--panel-text);
 }
 .breakdown-head {
   display: flex;
@@ -426,14 +422,14 @@
 }
 .breakdown-head h3 {
   margin: 0;
-  color: #fff;
+  color: var(--panel-heading);
   font-size: 17px;
 }
 .pill {
   padding: 3px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  color: #fff;
+  color: var(--panel-heading);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -441,9 +437,9 @@
 .breakdown button.tile-edit {
   padding: 3px 12px; /* same size as .pill */
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  color: #fff;
+  color: var(--panel-heading);
   font-size: 12px;
   font-weight: 400;
   line-height: inherit;
@@ -451,10 +447,9 @@
   cursor: pointer;
 }
 .breakdown button.tile-edit:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: #fff;
+  background: var(--primary-tint);
+  border-color: var(--panel-heading);
 }
-
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

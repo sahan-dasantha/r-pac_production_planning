@@ -334,7 +334,7 @@ export default function OrderDetails({
             note={
               ref && ups !== ref.ups
                 ? `Edited (Main sheet: ${fmt(ref.ups)})`
-                : "From the Main sheet"
+                : "From the References tab"
             }
             editor={editor("ups", upsText, setUpsText)}
           />
@@ -344,7 +344,7 @@ export default function OrderDetails({
             note={
               ref && colours !== ref.colours
                 ? `Edited (Main sheet: ${fmt(ref.colours)})`
-                : "From the Main sheet"
+                : "From the References tab"
             }
             editor={editor("colours", coloursText, setColoursText)}
           />
@@ -354,7 +354,7 @@ export default function OrderDetails({
             note={
               ref && sides !== ref.sides
                 ? `Edited (Main sheet: ${fmt(ref.sides)})`
-                : "From the Main sheet"
+                : "From the References tab"
             }
             editor={editor("sides", sidesText, setSidesText)}
           />

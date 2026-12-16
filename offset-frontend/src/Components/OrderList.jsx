@@ -83,7 +83,7 @@ export default function OrderList({ orders, selectedId, onSelect, loading }) {
 
       <input
         type="search"
-        placeholder="Search SO, reference or customer..."
+        placeholder="Search SO number"
         aria-label="Search sales orders"
         autoComplete="off"
         value={search}
