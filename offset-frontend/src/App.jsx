@@ -5,7 +5,7 @@ import ProtectedRoute from "./Components/ProtectedRoute"; // capital C, matches 
 import { OFFSET, getDepartment } from "./Config/Departments";
 import ComingSoon from "./pages/ComingSoon";
 import DepartmentSelect from "./pages/DepartmentSelect";
-import Files from "./pages/Files";
+import DailyJobPlan from "./pages/DailyJobPlan";
 import Home from "./pages/Home";
 import MainSheet from "./pages/MainSheet";
 import Login from "./pages/Login";
@@ -77,7 +77,7 @@ export default function App() {
           {/* Job plans: the table of saved plans (edit, delete, Excel) */}
           <Route path="main-sheet" element={<MainSheet />} />
           {/* NEW: the planned jobs of each day (view, download) */}
-          <Route path="files" element={<Files />} />
+          <Route path="daily-job-plan" element={<DailyJobPlan />} />
           <Route path="references" element={<References />} />
           {/* The old address of the Job plans table still works */}
           <Route

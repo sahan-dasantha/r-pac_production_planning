@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/auth";
 import * as jobsApi from "../api/jobs";
 import { isoToDisplay } from "../utils/dates";
-import "./Files.css";
+import "./DailyJobPlan.css";
 
 // ---------------------------------------------------------------------
 // Date helpers (all in the computer's LOCAL time, so a job planned at
@@ -559,7 +559,7 @@ export default function Files() {
     <>
       <div className="page-head">
         <div>
-          <h2>Files</h2>
+          <h2>Daily Job Plan</h2>
           <p className="page-sub">The jobs planned on each day.</p>
         </div>
       </div>

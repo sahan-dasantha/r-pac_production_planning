@@ -21,7 +21,7 @@ export const DEPARTMENTS = [
       { to: OFFSET, label: "Home", end: true },
       { to: `${OFFSET}/job-plan`, label: "Job Plans" },
       { to: `${OFFSET}/main-sheet`, label: "Main Sheet" },
-      { to: `${OFFSET}/files`, label: "Files" },
+      { to: `${OFFSET}/daily-job-plan`, label: "Daily Job Plan" },
       { to: `${OFFSET}/references`, label: "References" },
     ],
   },
