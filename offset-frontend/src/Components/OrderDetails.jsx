@@ -371,7 +371,6 @@ export default function OrderDetails({
             note="Impressions × sides"
           />
           <Tile
-            accent
             label="Total clicks"
             value={fmt(result?.totalClicks)}
             note="Total impressions × colours"

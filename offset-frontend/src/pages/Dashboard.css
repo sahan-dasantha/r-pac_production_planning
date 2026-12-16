@@ -4,9 +4,10 @@
    ===================================================================== */
 
 .dash {
+  width: 94%;
   max-width: 2000px;
   margin: 0 auto;
-  padding: 24px 32px;
+  padding: 24px 0;
 }
 
 /* ---------- Header bar ---------- */
@@ -15,17 +16,16 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  padding: 14px 20px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-bottom: 2px solid var(--gold);
-  border-radius: 10px;
+  padding: 16px 24px;
+  background: var(--brand-gradient);
+  border-bottom: 3px solid var(--accent);
+  border-radius: 14px;
   box-shadow: var(--shadow);
 }
 .dash header h1 {
   margin: 0;
   font-size: 24px;
-  color: var(--gold-text);
+  color: #fff;
 }
 
 /* Username + the three-line menu button, on the right of the header.
@@ -37,7 +37,7 @@
   gap: 12px;
 }
 .dash header .who {
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
 }
 
@@ -48,15 +48,15 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  color: var(--gold-text);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+  color: #fff;
 }
 .dash header .menu-btn:hover:not(:disabled),
 .dash header .menu-btn[aria-expanded="true"] {
-  background: var(--gold-tint);
-  border-color: var(--gold);
+  background: rgba(255, 255, 255, 0.25);
+  border-color: #fff;
 }
 .dash header .menu-btn .bars {
   display: block;
@@ -77,9 +77,9 @@
   top: calc(100% + 8px);
   min-width: 220px;
   padding: 6px 0;
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
   box-shadow: var(--shadow);
 }
 .menu-user {
@@ -90,7 +90,7 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-/* Menu items look like plain rows, not gold buttons. */
+/* Menu items look like plain rows, not blue buttons. */
 .menu button,
 .menu button:hover:not(:disabled) {
   display: block;
@@ -104,35 +104,38 @@
   text-align: left;
 }
 .menu button:hover:not(:disabled) {
-  background: var(--gold-tint);
-  color: var(--gold-text);
+  background: var(--primary-tint);
+  color: var(--primary-text);
 }
 
 /* ---------- Tabs bar ---------- */
 .tabs {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--line-strong);
 }
 .tabs a {
-  margin-bottom: -1px;
-  padding: 10px 20px;
-  color: var(--muted);
+  padding: 9px 22px;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
   font-weight: 500;
   text-decoration: none;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 8px 8px 0 0;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .tabs a:hover {
-  background: var(--gold-wash);
-  color: var(--text);
+  border-color: var(--primary);
+  background: var(--primary-wash);
+  color: var(--primary-text);
 }
 .tabs a.active {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--on-gold);
+  background: var(--brand-gradient);
+  border-color: transparent;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -154,6 +157,7 @@ table {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(11, 61, 145, 0.06);
 }
 th,
 td {
@@ -164,15 +168,15 @@ td {
 }
 th {
   background: var(--surface-2);
-  color: var(--gold-text);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  border-bottom: 1px solid var(--gold-deep);
+  border-bottom: 2px solid var(--primary);
 }
 tbody tr:hover td {
-  background: var(--gold-wash);
+  background: var(--primary-wash);
 }
 /* Main sheet table only (add className="main-table" to it). */
 .main-table td:nth-child(2) {
@@ -199,12 +203,12 @@ tbody tr:hover td {
 }
 
 /* ---------- Messages ---------- */
-/* Gold "saved" message. */
+/* Blue "saved" message. */
 .flash {
   margin-bottom: 16px;
   padding: 10px 12px;
-  background: var(--gold-tint);
-  border-left: 3px solid var(--gold);
+  background: var(--primary-tint);
+  border-left: 3px solid var(--primary);
   border-radius: 4px;
   font-size: 14px;
 }
@@ -230,10 +234,10 @@ tbody tr:hover td {
   max-height: 90vh;
   overflow: auto;
   padding: 24px;
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  border-top: 3px solid var(--gold);
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--primary);
+  border-radius: 14px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
@@ -316,7 +320,8 @@ tbody tr:hover td {
 
 @media (max-width: 700px) {
   .dash {
-    padding: 12px;
+    width: 96%;
+    padding: 12px 0;
   }
   .dash header .who {
     display: none; /* the name is also inside the menu */

@@ -13,11 +13,10 @@
 }
 /* The department the user is working in, next to the title. */
 .dept-pill {
-  padding: 3px 12px;
-  border: 1px solid var(--gold);
+  padding: 3px 14px;
+  background: #fff;
   border-radius: 999px;
-  background: var(--gold-wash);
-  color: var(--gold-text);
+  color: #0b3d91;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -25,16 +24,16 @@
 }
 /* Link back to the department list. */
 .dash header .switch-dept {
-  padding: 6px 12px;
+  padding: 6px 14px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--muted);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.9);
   font-size: 14px;
   text-decoration: none;
 }
 .dash header .switch-dept:hover {
-  border-color: var(--gold);
-  color: var(--gold-text);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #fff;
 }
 
 /* ---------- Selection page ---------- */
@@ -63,8 +62,8 @@
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
-  border-radius: 12px;
+  border-top: 4px solid var(--primary);
+  border-radius: 14px;
   color: var(--text);
   text-decoration: none;
   transition:
@@ -74,8 +73,8 @@
 }
 .dept-card:hover {
   transform: translateY(-2px);
-  border-color: var(--gold-deep);
-  border-top-color: var(--gold);
+  border-color: var(--line-strong);
+  border-top-color: var(--accent);
   box-shadow: var(--shadow);
 }
 /* Departments that are not set up yet look quieter. */
@@ -116,7 +115,7 @@
   color: var(--muted);
 }
 .dept-last {
-  color: var(--gold-text);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -129,7 +128,7 @@
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
+  border-top: 3px solid var(--primary);
   border-radius: 12px;
 }
 .soon-box h2 {
@@ -142,14 +141,14 @@
 .soon-back {
   display: inline-block;
   padding: 9px 20px;
-  background: var(--gold);
+  background: var(--primary);
   border-radius: 6px;
-  color: var(--on-gold);
+  color: var(--on-primary);
   font-weight: 600;
   text-decoration: none;
 }
 .soon-back:hover {
-  background: var(--gold-hover);
+  background: var(--primary-hover);
 }
 
 @media (max-width: 900px) {
