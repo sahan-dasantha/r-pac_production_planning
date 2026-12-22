@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from .departments import current, scoped_manager
+
 MACHINES = [
     "7 - K", "RANPATH", "SM - A", "SM - B", "SM - C",
     "FROM BULK", "SCREEN", "PRINT CARE", "GUILLOTINE",
@@ -31,7 +33,8 @@ def compute(quantity, ups, sides, colours):
 # Main Sheet data (unchanged)
 # ---------------------------------------------------------------------------
 class Reference(models.Model):
-    name = models.CharField(max_length=255, unique=True)
+    workspace = models.CharField(max_length=20, default=current, editable=False)
+    name = models.CharField(max_length=255)
     ups = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     colours = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
     sides = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
@@ -42,8 +45,13 @@ class Reference(models.Model):
         on_delete=models.SET_NULL, related_name="+",
     )
 
+    objects = scoped_manager("workspace")
+
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "name"], name="unique_reference_per_department"),
+        ]
 
     def __str__(self):
         return self.name
@@ -63,6 +71,9 @@ class ReferenceHistory(models.Model):
 # One upload = one batch (unchanged)
 # ---------------------------------------------------------------------------
 class UploadBatch(models.Model):
+    workspace = models.CharField(max_length=20, default=current, editable=False)
+    objects = scoped_manager("workspace")
+
     filename = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     uploaded_at = models.DateTimeField(auto_now_add=True)
@@ -89,7 +100,11 @@ class SalesOrder(models.Model):
     STATUSES = [(PENDING, "Pending"), (PLANNED, "Planned"), (SKIPPED, "Skipped")]
 
     # Re-uploading the same SO updates this row (see save_batch in views.py).
-    so_number = models.CharField(max_length=50, unique=True)
+    so_number = models.CharField(max_length=50)
+    # Which department's planner this row belongs to. (The "department" field
+    # further down is only the text of the sheet's Department column.)
+    workspace = models.CharField(max_length=20, default=current, editable=False)
+    objects = scoped_manager("workspace")
     # The NEWEST sheet that contains this order, and its row number there.
     # Which sheets contain the order is kept in BatchOrder (below).
     # SET_NULL: deleting a sheet must never delete an order that has a saved plan.
@@ -137,11 +152,14 @@ class SalesOrder(models.Model):
 
     class Meta:
         ordering = ["batch", "position"]
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "so_number"], name="unique_so_per_department"),
+        ]
 
     @property
     def reference(self):
         """The Main Sheet row for this order, or None -> UI shows 'Add reference'."""
-        return Reference.objects.filter(name=self.reference_name).first()
+        return Reference.objects.filter(name=self.reference_name, workspace=self.workspace).first()
 
     def __str__(self):
         return self.so_number
@@ -152,6 +170,8 @@ class SalesOrder(models.Model):
 # sheets, so uploading a bigger sheet never empties the earlier ones.
 # ---------------------------------------------------------------------------
 class BatchOrder(models.Model):
+    objects = scoped_manager("batch__workspace")
+
     batch = models.ForeignKey(UploadBatch, on_delete=models.CASCADE, related_name="entries")
     order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name="entries")
     position = models.PositiveIntegerField()  # row number of the order in THIS sheet
@@ -167,6 +187,8 @@ class BatchOrder(models.Model):
 # Job plan: one per sales order (the Job Plans table row) (unchanged)
 # ---------------------------------------------------------------------------
 class Job(models.Model):
+    objects = scoped_manager("sales_order__workspace")
+
     sales_order = models.OneToOneField(SalesOrder, on_delete=models.CASCADE, related_name="job")
     # PROTECT: a reference that has jobs can never be deleted by accident.
     reference = models.ForeignKey(Reference, on_delete=models.PROTECT, related_name="jobs")
@@ -221,6 +243,9 @@ class Job(models.Model):
 # ---------------------------------------------------------------------------
 class JobLog(models.Model):
     ACTIONS = [("edited", "Edited"), ("deleted", "Deleted"), ("restored", "Restored")]
+
+    workspace = models.CharField(max_length=20, default=current, editable=False)
+    objects = scoped_manager("workspace")
 
     job_id = models.PositiveIntegerField()  # plain number so the log survives deletion
     reference_name = models.CharField(max_length=255)

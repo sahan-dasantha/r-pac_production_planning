@@ -10,6 +10,7 @@ from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .monthly import MONTHS, to_monthly_layout
@@ -105,6 +106,9 @@ def remove_job(job, user, reason):
 class ReferenceViewSet(viewsets.ModelViewSet):
     queryset = Reference.objects.all()
     serializer_class = ReferenceSerializer
+
+    def get_queryset(self):
+        return Reference.objects.all()  # evaluated per request: this department only
     filter_backends = [filters.SearchFilter]
     search_fields = ["name"]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
@@ -386,7 +390,9 @@ class BatchViewSet(
 
 # ------------------------------------------------------------------- Orders
 class SalesOrderViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    queryset = SalesOrder.objects.select_related("job")
+
+    def get_queryset(self):
+        return SalesOrder.objects.select_related("job")
     serializer_class = SalesOrderSerializer
 
     def get_serializer_context(self):
@@ -647,6 +653,8 @@ class JobViewSet(
 
 # ------------------------------------------------------------------ Account
 class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
     """GET /api/me/ and PATCH /api/me/ : the three-line menu's profile."""
 
     def get(self, request):
@@ -660,6 +668,8 @@ class MeView(APIView):
 
 
 class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
     """POST /api/me/change-password/  {current_password, new_password}"""
 
     def post(self, request):

@@ -1,11 +1,13 @@
 // Remembers where the planner stopped, so the app opens at the same place next time.
 // Put this file in src/utils/. Everything is kept in the browser (localStorage).
+import { currentSlug } from "../Config/Departments";
+
 const BATCH_KEY = "planner.selectedBatch";
 const ORDER_KEY = "planner.selectedOrder";
 
 function read(key, fallback) {
   try {
-    const value = localStorage.getItem(key);
+    const value = localStorage.getItem(`${key}.${currentSlug()}`);
     return value === null ? fallback : value;
   } catch {
     return fallback;
@@ -14,7 +16,7 @@ function read(key, fallback) {
 
 function write(key, value) {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(`${key}.${currentSlug()}`, value);
   } catch {
     // storage is blocked: the app simply starts fresh next time
   }

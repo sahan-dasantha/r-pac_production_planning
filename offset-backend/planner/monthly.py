@@ -14,6 +14,7 @@ Jobs are grouped by their ORDER PLACE DATE. Formulas are kept as formulas:
 each one is shifted to its new row, exactly as if it had been copied and
 pasted in Excel.
 """
+from .departments import current
 from datetime import date, datetime
 from io import BytesIO
 
@@ -111,11 +112,11 @@ def to_monthly_layout(content, newest_first=False, sheet_title="Job plans"):
     for key in ordered:
         # Stable sort: jobs keep their export order within the same date.
         rows = sorted(groups[key], key=lambda item: item[2])
-        blocks.append((f"OFFSET MAIN SHEET {MONTHS[key[1] - 1]} {key[0]}", rows))
+        blocks.append((f"{current()} MAIN SHEET {MONTHS[key[1] - 1]} {key[0]}", rows))
     if undated:
-        blocks.append(("OFFSET MAIN SHEET - NO ORDER PLACE DATE", undated))
+        blocks.append((f"{current()} MAIN SHEET - NO ORDER PLACE DATE", undated))
     if not blocks:
-        blocks.append(("OFFSET MAIN SHEET - NO JOBS", []))
+        blocks.append((f"{current()} MAIN SHEET - NO JOBS", []))
 
     # ---- 2. Write the new workbook ----
     wb = Workbook()

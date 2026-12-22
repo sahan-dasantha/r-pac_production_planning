@@ -9,6 +9,12 @@
 // Every page of the OFF SET department lives under this address.
 export const OFFSET = "/offset";
 
+// The department of the page that is open: "/pfl/job-plan" -> "pfl"
+export const currentSlug = () =>
+  window.location.pathname.split("/")[1] === "pfl" ? "pfl" : "offset";
+
+export const basePath = () => `/${currentSlug()}`;
+
 export const DEPARTMENTS = [
   {
     slug: "offset",

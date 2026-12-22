@@ -13,7 +13,6 @@ import MainSheet from "./pages/MainSheet";
 import Login from "./pages/Login";
 import References from "./pages/References";
 import JobPlans from "./pages/JobPlans";
-import PflHome from "./pages/PflHome";
 
 const offset = getDepartment("offset");
 const pfl = getDepartment("pfl");
@@ -35,7 +34,7 @@ export default function App() {
       <Route
         path="/offset"
         element={
-          <ProtectedRoute department={offset}>
+          <ProtectedRoute key="offset" department={offset}>
             <AppLayout department={offset} />
           </ProtectedRoute>
         }
@@ -51,12 +50,12 @@ export default function App() {
       <Route
         path="/pfl"
         element={
-          <ProtectedRoute department={pfl}>
+          <ProtectedRoute key="pfl" department={pfl}>
             <AppLayout department={pfl} />
           </ProtectedRoute>
         }
       >
-        <Route index element={<PflHome />} />
+        <Route index element={<Home />} />
       </Route>
 
       {/* Default route */}

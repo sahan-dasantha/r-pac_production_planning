@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { deleteBatch, listBatches, uploadBatch } from "../api/jobs";
 import UploadPanel from "../Components/UploadPanel";
 import { errorMessage } from "../utils/errors";
-import { OFFSET } from "../Config/Departments";
+import { basePath, currentSlug, getDepartment } from "../Config/Departments";
 import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import SheetTable from "../Components/SheetTable";
 import "./Home.css";
@@ -326,9 +326,17 @@ export default function Home() {
               {current.skipped.toLocaleString("en-US")} skipped
             </div>
           </div>
-          <button type="button" onClick={() => navigate(`${OFFSET}/job-plan`)}>
-            Plan orders
-          </button>
+          {/* Shown only when this department has a Job Plans tab */}
+          {getDepartment(currentSlug()).tabs.some(
+            (tab) => tab.to === `${basePath()}/job-plan`,
+          ) && (
+            <button
+              type="button"
+              onClick={() => navigate(`${basePath()}/job-plan`)}
+            >
+              Plan orders
+            </button>
+          )}
         </section>
       ) : (
         !loading && (
