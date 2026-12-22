@@ -23,14 +23,27 @@ api.interceptors.response.use(
   },
 );
 
-export async function loginRequest(username, password) {
+export async function loginRequest(username, password, department) {
   try {
-    const { data } = await api.post("/token/", { username, password });
-    return { token: data.access, user: { username } };
+    const { data } = await api.post("/token/", {
+      username,
+      password,
+      department,
+    });
+
+    return {
+      token: data.access,
+      refresh: data.refresh,
+      user: data.user,
+    };
   } catch (err) {
     if (err.response?.status === 401) {
-      throw new Error("Invalid username or password");
+      throw new Error(
+        err.response.data?.detail ||
+          "Invalid username, password, or department",
+      );
     }
+
     throw new Error("Cannot reach the server");
   }
 }

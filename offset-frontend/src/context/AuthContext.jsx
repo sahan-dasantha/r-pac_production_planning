@@ -9,10 +9,13 @@ export function AuthProvider({ children }) {
     return saved ? JSON.parse(saved) : null;
   });
 
-  async function login(username, password) {
-    const data = await loginRequest(username, password);
+  async function login(username, password, department) {
+    const data = await loginRequest(username, password, department);
+
     localStorage.setItem("token", data.token);
+    localStorage.setItem("refresh", data.refresh);
     localStorage.setItem("user", JSON.stringify(data.user));
+
     setUser(data.user);
   }
 

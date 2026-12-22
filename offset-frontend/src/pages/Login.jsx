@@ -7,6 +7,7 @@ import "./Login.css";
 export default function Login() {
   const { slug } = useParams(); // e.g. "offset" from /login/offset
   const department = getDepartment(slug);
+
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
@@ -19,17 +20,16 @@ export default function Login() {
   if (!department || !department.ready) {
     return <Navigate to="/departments" replace />;
   }
-  // Already signed in: go straight into the department.
-  if (user) {
+  // Redirect only if the user belongs to this department.
+  if (user?.departments?.includes(department.name)) {
     return <Navigate to={departmentPath(department)} replace />;
   }
-
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await login(username, password);
+      await login(username, password, slug.toUpperCase());
       navigate(departmentPath(department), { replace: true });
     } catch (err) {
       setError(err.message);

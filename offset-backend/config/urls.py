@@ -17,10 +17,16 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include,path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from planner.auth_serializers import DepartmentTokenObtainPairSerializer
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-     path("api/token/", TokenObtainPairView.as_view()),
+    path(
+        "api/token/",
+        TokenObtainPairView.as_view(
+            serializer_class=DepartmentTokenObtainPairSerializer
+        ),
+    ),
     path("api/token/refresh/", TokenRefreshView.as_view()),
     path("api/", include("planner.urls")),
 ]
