@@ -149,12 +149,12 @@
 
 /* Light highlight when the mouse is over a row. */
 .sheet-table tbody tr:hover td {
-  background: var(--gold-wash, #f7ecce);
+  background: var(--primary-wash, #f7ecce);
 }
 
 /* The clicked row: stronger colour, plus a gold bar on its left edge. */
 .sheet-table tbody tr.selected td {
-  background: var(--gold-wash, #f7ecce);
+  background: var(--primary-wash, #f7ecce);
   font-weight: 600;
 }
 .sheet-table tbody tr.selected td:first-child {
@@ -163,7 +163,7 @@
 
 /* A row ticked with its checkbox: the same colour as a hovered row. */
 .sheet-table tbody tr.ticked td {
-  background: var(--gold-wash, #f7ecce);
+  background: var(--primary-wash, #f7ecce);
 }
 
 /* A reference missing from the Main sheet stays red, even in a marked row. */
@@ -175,7 +175,7 @@
 
 /* Keyboard focus (Tab key) */
 .sheet-table tbody tr:focus-visible {
-  outline: 2px solid var(--gold, #d4a72c);
+  outline: 2px solid var(--primary, #d4a72c);
   outline-offset: -2px;
 }
 
@@ -191,8 +191,8 @@
   position: sticky;
   left: 0;
   z-index: 2; /* above the other body cells */
-  background: var(--surface, #fff);
-  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2); /* a soft edge on the right */
+  background: var(--surface, #dadde2);
+  box-shadow: 2px 0 4px -2px rgba(46, 42, 42, 0.2); /* a soft edge on the right */
 }
 
 /* The "No." heading: frozen in BOTH directions (left and top), and above
@@ -212,14 +212,14 @@
 .sheet-table tbody tr.selected td:first-child,
 .sheet-table tbody tr.ticked td:first-child {
   background:
-    linear-gradient(var(--gold-wash, #f7ecce), var(--gold-wash, #f7ecce)),
+    linear-gradient(var(--primary-wash, #f7ecce), var(--primary-wash, #f7ecce)),
     var(--surface, #fff);
 }
 
 /* The selected row keeps its gold bar, plus the soft right edge. */
 .sheet-table tbody tr.selected td:first-child {
   box-shadow:
-    inset 4px 0 0 var(--gold, #d4a72c),
+    inset 4px 0 0 var(--primary, #d4a72c),
     2px 0 4px -2px rgba(0, 0, 0, 0.2);
 }
 

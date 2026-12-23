@@ -7,11 +7,11 @@
    table and no other table in the app.
    ===================================================================== */
 
-/* UPs is the key number on this page, so it is bold, gold and lines up. */
+/* UPs is the key number on this page, so it is bold, blue and lines up. */
 .references-table td:nth-child(2) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--gold-text);
+  color: var(--primary-text);
 }
 
 /* Colours and sides line up as numbers too. */

@@ -10,9 +10,10 @@ from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .monthly import to_monthly_layout
+from .monthly import MONTHS, to_monthly_layout
 
 from .excel import (
     SHEET_COLUMNS, ExcelReadError, SheetValidationError, build_jobs_workbook,
@@ -105,6 +106,9 @@ def remove_job(job, user, reason):
 class ReferenceViewSet(viewsets.ModelViewSet):
     queryset = Reference.objects.all()
     serializer_class = ReferenceSerializer
+
+    def get_queryset(self):
+        return Reference.objects.all()  # evaluated per request: this department only
     filter_backends = [filters.SearchFilter]
     search_fields = ["name"]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
@@ -386,7 +390,9 @@ class BatchViewSet(
 
 # ------------------------------------------------------------------- Orders
 class SalesOrderViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    queryset = SalesOrder.objects.select_related("job")
+
+    def get_queryset(self):
+        return SalesOrder.objects.select_related("job")
     serializer_class = SalesOrderSerializer
 
     def get_serializer_context(self):
@@ -597,15 +603,44 @@ class JobViewSet(
 
     @action(detail=False, methods=["get"])
     def export(self, request):
-        """GET /api/jobs/export/?batch=<id>  -> Excel file (all batches if no id)."""
-        jobs = self.get_queryset()  # not paged, not searched: the whole batch
+        """
+        GET /api/jobs/export/?batch=<id>     -> Excel file (all batches if no id)
+        GET /api/jobs/export/?month=2026-08  -> only the jobs of that month
+        GET /api/jobs/export/?month=none     -> only jobs with no order place date
+        """
+        jobs = self.get_queryset()  # not paged, not searched
+
+        # Optional month filter. A job's "order place date" is the work
+        # ticket date of its order (see JobSerializer).
+        month = request.query_params.get("month")
+        month_label = None
+        if month == "none":
+            jobs = jobs.filter(sales_order__work_ticket_date__isnull=True)
+            month_label = "no-date"
+        elif month:
+            match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", month)
+            if match is None:
+                return Response(
+                    {"detail": "Use month=YYYY-MM or month=none."}, status=400
+                )
+            year, number = int(match[1]), int(match[2])
+            jobs = jobs.filter(
+                sales_order__work_ticket_date__year=year,
+                sales_order__work_ticket_date__month=number,
+            )
+            month_label = f"{MONTHS[number - 1].title()}-{year}"  # e.g. August-2026
+
         content = build_jobs_workbook(jobs)
-        content = to_monthly_layout(content)   # NEW: re-lay the sheet into month blocks
+        content = to_monthly_layout(content)  # re-lay into month blocks
+
         batch = request.query_params.get("batch")
         label = "deleted-sheets" if batch == "none" else "all"
         if batch and batch.isdigit():
             found = UploadBatch.objects.filter(pk=int(batch)).first()
             label = safe_filename_part(found.filename) if found else f"batch-{batch}"
+        if month_label:
+            label = month_label  # the file name shows the month
+
         response = HttpResponse(
             content,
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -618,6 +653,8 @@ class JobViewSet(
 
 # ------------------------------------------------------------------ Account
 class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
     """GET /api/me/ and PATCH /api/me/ : the three-line menu's profile."""
 
     def get(self, request):
@@ -631,6 +668,8 @@ class MeView(APIView):
 
 
 class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
     """POST /api/me/change-password/  {current_password, new_password}"""
 
     def post(self, request):

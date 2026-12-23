@@ -1,21 +1,24 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-/**
- * Lets a signed-in user through. Anyone else is sent to the login page of the
- * department they were trying to open (or to the department list when no
- * department is given).
- *
- * Props:
- *   department - the department object from Config/Departments.js (optional)
- */
 export default function ProtectedRoute({ children, department }) {
   const { user } = useAuth();
-  if (user) return children;
-  return (
-    <Navigate
-      to={department ? `/login/${department.slug}` : "/departments"}
-      replace
-    />
-  );
+
+  if (!user) {
+    return (
+      <Navigate
+        to={department ? `/login/${department.slug}` : "/departments"}
+        replace
+      />
+    );
+  }
+
+  // Check whether the logged-in user belongs to this department.
+  const allowed = user.departments?.includes(department?.name);
+
+  if (department && !allowed) {
+    return <Navigate to="/departments" replace />;
+  }
+
+  return children;
 }

@@ -16,6 +16,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+
+from .departments import current
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -394,7 +396,7 @@ class AddWorkTicketView(APIView):
                 {"detail": "Some values are not valid.", "errors": errors}, status=400
             )
 
-        clean.setdefault("department", "OFFSET")  # this planner is the Offset department's
+        clean.setdefault("department", current())
         clean.pop(IDENTIFIER)
 
         with transaction.atomic():

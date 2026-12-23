@@ -9,6 +9,12 @@
 // Every page of the OFF SET department lives under this address.
 export const OFFSET = "/offset";
 
+// The department of the page that is open: "/pfl/job-plan" -> "pfl"
+export const currentSlug = () =>
+  window.location.pathname.split("/")[1] === "pfl" ? "pfl" : "offset";
+
+export const basePath = () => `/${currentSlug()}`;
+
 export const DEPARTMENTS = [
   {
     slug: "offset",
@@ -21,13 +27,21 @@ export const DEPARTMENTS = [
       { to: OFFSET, label: "Home", end: true },
       { to: `${OFFSET}/job-plan`, label: "Job Plans" },
       { to: `${OFFSET}/main-sheet`, label: "Main Sheet" },
-      { to: `${OFFSET}/files`, label: "Files" },
+      { to: `${OFFSET}/daily-job-plan`, label: "Daily Job Plan" },
       { to: `${OFFSET}/references`, label: "References" },
     ],
   },
   { slug: "rfid", name: "RFID", ready: false },
   { slug: "flexo", name: "FLEXO", ready: false },
-  { slug: "pfl", name: "PFL", ready: false },
+  {
+    slug: "pfl",
+    name: "PFL",
+    ready: true,
+    path: "/pfl",
+    description:
+      "Manage PFL production planning, orders and daily production activities.",
+    tabs: [{ to: "/pfl", label: "Home", end: true }],
+  },
   { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
   { slug: "thermal", name: "THERMAL", ready: false },
 ];

@@ -16,6 +16,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from openpyxl import load_workbook
 
+from planner.departments import DEPARTMENTS, activate
 from planner.excel import clean_name, header_key, normalize_name
 from planner.models import MACHINES, Reference, ReferenceHistory
 
@@ -49,10 +50,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("path")
+        parser.add_argument("--department", choices=DEPARTMENTS, default="OFFSET")
         parser.add_argument("--dry-run", action="store_true", help="show what would happen, save nothing")
         parser.add_argument("--overwrite", action="store_true", help="update references that already exist")
 
-    def handle(self, *args, path, dry_run, overwrite, **options):
+    def handle(self, *args, path, dry_run, overwrite, department, **options):
+        activate(department)  # read and save only this department's references
         try:
             wb = load_workbook(path, read_only=True, data_only=True)
         except Exception as e:

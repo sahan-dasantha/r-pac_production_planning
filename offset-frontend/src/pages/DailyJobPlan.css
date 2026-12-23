@@ -1,0 +1,107 @@
+/* =====================================================================
+   FILES TAB (src/pages/Files.css)
+   Only what is special to this page. The table, buttons, popup and colours
+   come from Dashboard.css, MainSheet.css (.page-head) and theme.css.
+   ===================================================================== */
+
+/* The View and Download columns hold one button each. */
+.files-table th:nth-child(2),
+.files-table th:nth-child(3),
+.files-table td:nth-child(2),
+.files-table td:nth-child(3) {
+  width: 140px;
+  white-space: nowrap;
+}
+
+/* The Download button (3rd column) is red, like the Delete button on References. */
+.files-table td:nth-child(3) button {
+  color: var(--danger);
+}
+.files-table td:nth-child(3) button:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger);
+}
+
+/* Date search bar above the table */
+.files-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.files-toolbar input {
+  max-width: 420px;
+}
+
+/* Date cell: day on top, job count underneath */
+.files-table td:first-child .files-date {
+  font-weight: 600;
+}
+.files-table td:first-child .files-count {
+  font-size: 12px;
+  color: var(--muted, #a3a3a3);
+  margin-top: 2px;
+}
+
+/* The popup is wider than the other popups because it holds a table. */
+.modal.files-modal {
+  width: min(1500px, 100%);
+}
+.files-modal .page-sub {
+  margin: 0 0 8px;
+}
+
+/* Safety net: keeps the View popup centred over the page even when
+   Dashboard.css has not been loaded yet (layout only, no colours). */
+.modal-backdrop:has(> .files-modal) {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.modal.files-modal {
+  max-height: 90vh;
+  overflow: hidden; /* only the table box inside scrolls */
+  display: flex;
+  flex-direction: column;
+}
+
+/* The table is as wide as its columns need (never squeezed into the popup),
+   so the extra columns scroll to the right instead of being cut off. */
+.files-jobs {
+  width: max-content;
+  min-width: 100%;
+}
+.files-jobs th,
+.files-jobs td {
+  white-space: nowrap;
+}
+.files-jobs td.ref {
+  min-width: 240px;
+  white-space: normal; /* long reference names may wrap */
+  overflow-wrap: anywhere;
+}
+.files-jobs th.num,
+.files-jobs td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The table scrolls inside the popup (left/right and up/down), not the whole page. */
+.files-modal .table-scroll {
+  min-width: 0;
+  overflow: auto;
+  max-height: 55vh;
+}
+
+/* Keep the column titles visible while scrolling down. */
+.files-jobs thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface, #1c1a15);
+}

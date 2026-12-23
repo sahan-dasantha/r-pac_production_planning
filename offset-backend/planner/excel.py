@@ -12,6 +12,8 @@ from openpyxl.utils import get_column_letter
 
 from django.utils import timezone
 
+from .departments import current
+
 MAX_HEADER_SEARCH_ROWS = 10   # the report has a title row above the headings
 MAX_ERRORS_SHOWN = 50         # show the first 50 problems, count the rest
 MAX_INT = 2_000_000_000
@@ -146,11 +148,10 @@ COMPULSORY_CELLS = {"so_number", "reference_name", "quantity"}
 # What a blank cell becomes in the other columns (anything not listed -> empty / None).
 BLANK_VALUE = {"noc": 0, "value": Decimal("0.00")}
 
-# Only the orders of these departments are kept, when the sheet has a Department
-# column. Compared with spaces collapsed and capitals ignored, so "Offset" and
-# "OFFSET " both match. If your sheet writes it differently (for example
-# "OFFSET PRINTING"), add that spelling here in lower case.
-ALLOWED_DEPARTMENTS = {"offset"}
+# When the sheet has a Department column, only the rows of the department that
+# is uploading are kept (spaces collapsed, capitals ignored). If your sheet
+# writes a department differently (e.g. "PFL PRINTING"), add it here in lower case.
+DEPARTMENT_SPELLINGS = {"OFFSET": {"offset"}, "PFL": {"pfl"}}
 
 # ----------------------------------------------------------------------
 # Reading cells
@@ -356,11 +357,12 @@ def filter_by_department(columns, rows):
     if index is None:
         return rows, {}
 
+    allowed = DEPARTMENT_SPELLINGS[current()]
     kept, skipped = [], {}
     for row_number, row in rows:
         raw = row[index] if index < len(row) else None
         name = "" if is_blank(raw) else to_text(raw)
-        if normalize_name(name) in ALLOWED_DEPARTMENTS:
+        if normalize_name(name) in allowed:
             kept.append((row_number, row))
         else:
             label = name.upper() or "(BLANK)"
@@ -405,7 +407,7 @@ def parse_sales_orders(file):
             if not rows and skipped:
                 found = ", ".join(sorted(skipped))
                 raise ExcelReadError(
-                    f"The sheet has no OFFSET orders. Departments found: {found}. "
+                    f"The sheet has no {current()} orders. Departments found: {found}. "
                     "Nothing was uploaded."
                 )
             return ParsedSheet(

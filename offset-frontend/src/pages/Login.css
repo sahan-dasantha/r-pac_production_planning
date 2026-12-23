@@ -1,129 +1,132 @@
 /* =====================================================================
-   LOGIN (src/pages/Login.css)
-   Page with two soft gold glows and a frosted card. Every colour comes from
-   theme.css, so the page follows the light and the dark mode.
+   LOGIN (src/pages/Login.css) - R-Pac look: white, blue and red.
+   The colours are defined on .login-page only, so this trial does not
+   change the rest of the app. Later they can move to theme.css.
    ===================================================================== */
 .login-page {
+  --rp-blue: var(--primary-text);
+  --rp-blue-2: var(--primary);
+  --rp-red: var(--accent);
+  --rp-ink: var(--text);
+  --rp-muted: var(--muted);
+  --rp-line: var(--line-strong);
+  --rp-bg: var(--bg);
+
+  position: relative;
   min-height: 100vh;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg);
-  position: relative;
+  padding: 24px 16px;
+  background: var(--rp-bg);
+  color: var(--rp-ink);
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   overflow: hidden;
-  font-family: var(--font-body);
 }
 
-/* Soft glowing background blobs */
-.glow-blob {
+/* The blue-to-red banner across the top of the page */
+.login-page::before {
+  content: "";
   position: absolute;
-  border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.22;
-  z-index: 1;
-  animation: float 10s ease-in-out infinite alternate;
+  inset: 0 0 auto 0;
+  height: 46vh;
+  background: var(--brand-gradient);
+  border-bottom: 4px solid var(--rp-red);
 }
-.blob-1 {
-  width: 420px;
-  height: 420px;
-  background: var(--gold);
-  top: -120px;
-  left: -120px;
-}
-.blob-2 {
-  width: 500px;
-  height: 500px;
-  background: var(--gold-deep);
-  bottom: -160px;
-  right: -120px;
-  animation-delay: -5s;
-}
-@keyframes float {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  100% {
-    transform: translate(40px, 60px) scale(1.1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .glow-blob {
-    animation: none;
-  }
+
+/* The old glowing blobs are not part of this look */
+.glow-blob {
+  display: none;
 }
 
 /* The card */
 .login-card {
-  /* The card colour: --glass from theme.css when it exists, otherwise the
-     theme's card colour (--surface) a little see-through. Light mode gives a
-     light card and dark mode a dark one, so the text is always readable. */
-  --card-bg: var(--glass, color-mix(in srgb, var(--surface) 85%, transparent));
-
   position: relative;
   z-index: 10;
   width: 100%;
   max-width: 440px;
-  padding: 44px;
-  background: var(--card-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--line-strong);
-  border-top: 3px solid var(--gold);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid var(--rp-line);
+  border-top: 5px solid var(--rp-blue);
+  border-radius: 18px;
+  box-shadow: 0 24px 50px -18px rgba(11, 61, 145, 0.4);
+}
+
+/* Optional: <img className="login-logo" src="..." alt="R-Pac" /> */
+.login-logo {
+  display: block;
+  height: 56px;
+  margin: 0 0 20px;
 }
 
 .brand-header h1 {
   margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--text);
+  font-family: "Poppins", "Inter", sans-serif;
+  font-size: 26px;
+  font-weight: 700;
   line-height: 1.2;
+  color: var(--rp-blue);
+}
+.brand-header h1::after {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 10px;
+  background: var(--rp-red);
+  border-radius: 2px;
 }
 
 .subtitle {
-  margin: 0 0 32px;
-  color: var(--muted);
+  margin: 0 0 28px;
+  color: var(--rp-muted);
   font-size: 14px;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .input-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .input-group label {
+  color: var(--rp-ink);
   font-size: 13px;
   font-weight: 600;
-  color: var(--muted);
 }
 .input-group input {
   width: 100%;
-  padding: 13px 16px;
-  background: var(--bg);
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--rp-line);
+  border-radius: 10px;
+  color: var(--rp-ink);
   font-size: 15px;
-  color: var(--text);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 }
 .input-group input::placeholder {
-  color: var(--muted);
-  opacity: 0.6;
+  color: #94a3bd;
 }
 .input-group input:focus {
   outline: none;
-  border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.25);
+  background: var(--surface);
+  border-color: var(--rp-blue-2);
+  box-shadow: 0 0 0 4px rgba(29, 86, 201, 0.16);
 }
 
 /* Password field */
@@ -139,36 +142,36 @@
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
+  padding: 4px 6px;
   background: none;
   border: none;
-  color: var(--gold-text);
+  color: var(--rp-blue-2);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  padding: 4px 6px;
 }
 .pw-toggle:hover:not(:disabled) {
-  color: var(--text);
+  color: var(--rp-red);
 }
 
-/* Submit button */
+/* Sign in button: the same blue-to-red as the banner */
 .submit {
   position: relative;
-  margin-top: 8px;
+  margin-top: 6px;
   padding: 14px;
+  background: var(--brand-gradient);
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  font-family: "Poppins", "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;
-  color: var(--on-gold);
-  background: linear-gradient(135deg, var(--gold-hover) 0%, var(--gold) 100%);
-  border: none;
-  border-radius: 8px;
   cursor: pointer;
   overflow: hidden;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
-/* Light sweep on hover */
 .submit::after {
   content: "";
   position: absolute;
@@ -179,17 +182,21 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.3),
     transparent
   );
   transition: left 0.5s ease;
 }
 .submit:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 10px 25px -8px rgba(201, 162, 39, 0.5);
+  box-shadow: 0 12px 24px -10px rgba(11, 61, 145, 0.6);
 }
 .submit:hover:not(:disabled)::after {
   left: 100%;
+}
+.submit:focus-visible {
+  outline: 3px solid rgba(29, 86, 201, 0.4);
+  outline-offset: 2px;
 }
 .submit:disabled {
   opacity: 0.6;
@@ -198,52 +205,61 @@
 
 /* Error message */
 .login-card .error {
-  padding: 12px;
+  padding: 10px 12px;
   background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid rgba(214, 80, 62, 0.35);
-  border-left: 3px solid var(--danger-solid);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--rp-red);
   border-radius: 8px;
   font-size: 13px;
-  text-align: center;
+  text-align: left;
 }
 
-/* Department name on the login card */
+/* Department name: a red pill, like the step pills in the helper tool */
 .login-dept {
   display: inline-block;
-  margin-bottom: 12px;
-  padding: 3px 12px;
-  border: 1px solid var(--gold);
+  margin-bottom: 14px;
+  padding: 4px 14px;
+  background: var(--rp-red);
   border-radius: 999px;
-  background: var(--gold-wash);
-  color: var(--gold-text);
+  color: #fff;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
-/* Link back to the department list */
+/* Link back to the department list: blue outlined pill */
 .login-back {
   display: block;
-  margin-top: 24px;
-  text-align: center;
-  color: var(--muted);
+  margin-top: 22px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--primary-text);
+  border-radius: 999px;
+  color: var(--primary-text);
   font-size: 14px;
+  font-weight: 600;
+  text-align: center;
   text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 .login-back:hover {
-  color: var(--gold-text);
-  text-decoration: underline;
+  background: var(--primary);
+  color: var(--on-primary);
+  text-decoration: none;
 }
 
 /* Mobile */
 @media (max-width: 600px) {
+  .login-page::before {
+    height: 38vh;
+  }
   .login-card {
-    padding: 32px 24px;
-    margin: 16px;
-    border-radius: 14px;
+    padding: 28px 22px;
+    border-radius: 16px;
   }
   .brand-header h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
 }

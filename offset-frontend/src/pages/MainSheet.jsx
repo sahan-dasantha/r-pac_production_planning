@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  deleteJob,
-  downloadJobsExcel,
-  listJobs,
-  restoreJobs,
-} from "../api/jobs";
+import { downloadMonthExcel } from "../api/files";
+import { deleteJob, listJobs, restoreJobs } from "../api/jobs";
 import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import JobEditModal from "../Components/JobEditModal";
 import { isoToDisplay } from "../utils/dates";
@@ -25,17 +21,34 @@ const fmtOrBlank = (n) =>
     ? ""
     : Number(n).toLocaleString("en-US");
 
-// "2026-08-04" -> "August" (the month of the order place date; empty when there is no date).
+// "2026-08-04" -> { year: 2026, month: 8 }, or null when there is no date.
 // Also tolerates a full ISO string such as "2026-08-04T00:00:00Z" or "2026-08-04 10:00:00".
-const monthName = (iso) => {
-  if (!iso) return "";
+const parseMonth = (iso) => {
+  if (!iso) return null;
   const datePart = String(iso).split("T")[0].split(" ")[0];
   const [year, month] = datePart.split("-").map(Number);
-  if (!year || !month) return "";
-  return new Date(year, month - 1, 1).toLocaleDateString("en-GB", {
-    month: "long",
-  });
+  return year && month ? { year, month } : null;
 };
+
+// The id of a month group, also sent to the backend: "2026-08", or "none".
+const monthId = (iso) => {
+  const p = parseMonth(iso);
+  return p ? `${p.year}-${String(p.month).padStart(2, "0")}` : "none";
+};
+
+// The heading of a month group: "2026-08" -> "August 2026", "none" -> "No Date Provided".
+const monthLabel = (id) =>
+  id === "none"
+    ? "No Date Provided"
+    : new Date(
+        Number(id.slice(0, 4)),
+        Number(id.slice(5, 7)) - 1,
+        1,
+      ).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+// Month groups, newest month first; the jobs without a date go last.
+const compareMonthIds = (a, b) =>
+  a === "none" ? 1 : b === "none" ? -1 : b.localeCompare(a);
 
 // Today's date, e.g. "Monday, 23 November 2026" (read from the computer's clock).
 const todayText = () =>
@@ -55,7 +68,7 @@ const isHeld = (job) => (job.hold_status ?? "").trim().toLowerCase() === "hold";
  * It lists EVERY saved job plan, together with the order details (SO number,
  * customer, FG ...) of the Home tab table. It is not tied to one Excel sheet:
  * removing a sheet from the Planning batch list on the Home tab never removes
- * anything from this list.
+ * anything from this list. The jobs are shown in one table per order place month.
  */
 export default function Mainsheet() {
   // ---------- Which jobs to show ----------
@@ -70,7 +83,8 @@ export default function Mainsheet() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [downloading, setDownloading] = useState(false);
+  // The month being prepared for download, such as "2026-08" (null when none).
+  const [downloadingMonth, setDownloadingMonth] = useState(null);
 
   // ---------- Edit / delete state ----------
   const [reload, setReload] = useState(0); // change it to re-fetch the list
@@ -271,13 +285,14 @@ export default function Mainsheet() {
     }
   }
 
-  // ---------- Download the Excel file with every job plan ----------
-  async function handleDownload() {
-    setDownloading(true);
+  // ---------- Download the Excel file of ONE month ----------
+  // id = "2026-08", or "none" for the jobs without an order place date.
+  async function handleDownload(id) {
+    setDownloadingMonth(id);
     setError("");
     try {
       // 1. Ask the backend for the file (the login token is attached for us).
-      const { blob, filename } = await downloadJobsExcel(null);
+      const { blob, filename } = await downloadMonthExcel(id);
 
       // 2. Turn the file into a temporary link and click it,
       //    which makes the browser save the file.
@@ -294,17 +309,21 @@ export default function Mainsheet() {
     } catch {
       setError("Could not download the file. Please try again.");
     } finally {
-      setDownloading(false);
+      setDownloadingMonth(null);
     }
   }
 
-  // Group jobs by month
+  // Group the jobs of this page by order place month: { "2026-08": [job, ...], ... }
   const groupedJobs = data.results.reduce((acc, job) => {
-    const month = monthName(job.order_place_date) || "No Date Provided";
-    if (!acc[month]) acc[month] = [];
-    acc[month].push(job);
+    const id = monthId(job.order_place_date);
+    if (!acc[id]) acc[id] = [];
+    acc[id].push(job);
     return acc;
   }, {});
+  // Newest month first, "No Date Provided" last.
+  const monthGroups = Object.entries(groupedJobs).sort(([a], [b]) =>
+    compareMonthIds(a, b),
+  );
 
   const pages = Math.max(1, Math.ceil(data.count / PAGE_SIZE));
   const searching = searchText.trim() !== "";
@@ -312,7 +331,7 @@ export default function Mainsheet() {
 
   return (
     <>
-      {/* Title, job count and the download button */}
+      {/* Title and job count */}
       <div className="page-head">
         <div>
           <h2>Main Sheet</h2>
@@ -325,18 +344,6 @@ export default function Mainsheet() {
               : `${fmt(data.count)} planned ${data.count === 1 ? "job" : "jobs"}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleDownload}
-          disabled={downloading || data.count === 0 || searching}
-          title={
-            searching
-              ? "Clear the search to download all the job plans"
-              : undefined
-          }
-        >
-          {downloading ? "Preparing..." : "Download Excel"}
-        </button>
       </div>
 
       {/* Search box */}
@@ -431,15 +438,16 @@ export default function Mainsheet() {
       )}
 
       {/* Render a separate table for each month */}
-      {Object.entries(groupedJobs).map(([month, jobs]) => {
+      {monthGroups.map(([id, jobs]) => {
+        const label = monthLabel(id); // "August 2026"
         // Check if all jobs in this specific month group are selected
         const allGroupSelected =
           jobs.length > 0 && jobs.every((j) => selectedIds.has(j.id));
 
         return (
-          <div key={month} style={{ marginBottom: "32px" }}>
+          <div key={id} style={{ marginBottom: "32px" }}>
             {/* The month label. Its look (theme colours) is .month-label in MainSheet.css */}
-            <h3 className="month-label">{month}</h3>
+            <h3 className="month-label">{label}</h3>
 
             <div className="table-scroll">
               <table className="jobs-table">
@@ -448,7 +456,7 @@ export default function Mainsheet() {
                     <th>
                       <input
                         type="checkbox"
-                        aria-label={`Select all rows for ${month}`}
+                        aria-label={`Select all rows for ${label}`}
                         checked={allGroupSelected}
                         ref={(el) => {
                           if (el)
@@ -592,6 +600,22 @@ export default function Mainsheet() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div className="month-foot">
+              <button
+                type="button"
+                onClick={() => handleDownload(id)}
+                disabled={downloadingMonth !== null || searching}
+                title={
+                  searching
+                    ? "Clear the search to download this month"
+                    : undefined
+                }
+              >
+                {downloadingMonth === id
+                  ? "Preparing..."
+                  : `Download Excel: ${label}`}
+              </button>
             </div>
           </div>
         );

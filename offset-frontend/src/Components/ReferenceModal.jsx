@@ -3,6 +3,7 @@ import {
   createReference,
   updateReference,
   getHistory,
+  getMachines,
 } from "../api/references";
 
 /**
@@ -15,6 +16,15 @@ import {
  *   onClose   - user cancelled
  *   onSaved   - called with the saved reference
  */
+
+// "SM - B" and "SM - C" are shown as one common "SM Machine" entry in the
+// Machine dropdown. Same rule the References table uses for display.
+const isSmMachine = (machine) => {
+  if (!machine) return false;
+  const key = machine.replace(/[\s-]/g, "").toUpperCase(); // "SM - B" -> "SMB"
+  return key === "SMB" || key === "SMC";
+};
+
 export default function ReferenceModal({
   reference,
   lockName,
@@ -28,10 +38,20 @@ export default function ReferenceModal({
     ups: reference.ups ?? "",
     colours: reference.colours ?? "",
     sides: reference.sides ?? "",
+    default_machine: isSmMachine(reference.default_machine)
+      ? "SM Machine"
+      : (reference.default_machine ?? ""),
   });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState([]);
+  const [machines, setMachines] = useState([]);
+
+  useEffect(() => {
+    getMachines()
+      .then(setMachines)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isEdit)
@@ -50,6 +70,18 @@ export default function ReferenceModal({
   }, [saving, onClose]);
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+
+  // Build the Machine dropdown options: SM-B and SM-C are replaced with
+  // a single "SM Machine" entry (deduped, order preserved).
+  const machineOptions = Array.from(
+    new Set(machines.map((m) => (isSmMachine(m) ? "SM Machine" : m))),
+  );
+  if (
+    form.default_machine === "SM Machine" &&
+    !machineOptions.includes("SM Machine")
+  ) {
+    machineOptions.push("SM Machine");
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -139,6 +171,17 @@ export default function ReferenceModal({
             {fieldError("sides")}
           </div>
         </div>
+
+        <label>Machine</label>
+        <select value={form.default_machine} onChange={set("default_machine")}>
+          <option value="">No usual machine</option>
+          {machineOptions.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+        {fieldError("default_machine")}
 
         {isEdit && history.length > 0 && (
           <div className="history">

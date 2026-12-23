@@ -13,12 +13,7 @@
    three order status colours are mapped once, in the variables below.
    ===================================================================== */
 .home {
-  --panel: var(--surface-2); /* breakdown panel */
-  --tile: var(--bg); /* boxes inside the panel */
-  --tile-line: var(--line-strong);
-  --tile-text: var(--muted);
-
-  --st-pending: #6f6650; /* grey: not planned yet */
+  --st-pending: #9aa8c4; /* grey: not planned yet */
   --st-planned: var(--ok); /* green: planned */
   --st-planned-bg: var(--ok-bg);
   --st-skipped: var(--warn); /* amber: skipped */
@@ -33,8 +28,8 @@
   padding: 16px 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
-  border-radius: 12px;
+  border-top: 4px solid var(--primary);
+  border-radius: 14px;
 }
 .upload-bar {
   display: flex;
@@ -64,8 +59,8 @@
 .upload-note {
   margin: 12px 0 0;
   padding: 8px 10px;
-  background: var(--gold-wash);
-  border-left: 3px solid var(--gold);
+  background: var(--primary-wash);
+  border-left: 3px solid var(--primary);
   border-radius: 4px;
   font-size: 13px;
 }
@@ -139,8 +134,8 @@
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
-  border-radius: 12px;
+  border-top: 4px solid var(--primary);
+  border-radius: 14px;
 }
 
 /* Progress counter: "142 / 1,500 planned" and a bar under it. */
@@ -194,14 +189,14 @@
   font-weight: 500;
 }
 .chips button:hover:not(:disabled) {
-  background: var(--gold-tint);
+  background: var(--primary-tint);
   color: var(--text);
 }
 .chips button[aria-pressed="true"],
 .chips button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--on-gold);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
@@ -240,7 +235,7 @@
   text-align: left;
 }
 .so-list button.so-item:hover:not(:disabled) {
-  background: var(--gold-wash);
+  background: var(--primary-wash);
 }
 .so-item.planned {
   border-left-color: var(--st-planned);
@@ -250,7 +245,7 @@
 }
 .so-list button.so-item[aria-current="true"],
 .so-list button.so-item[aria-current="true"]:hover:not(:disabled) {
-  background: var(--gold-tint);
+  background: var(--primary-tint);
   font-weight: 600;
 }
 .so-num {
@@ -299,8 +294,8 @@
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
-  border-radius: 12px;
+  border-top: 4px solid var(--primary);
+  border-radius: 14px;
 }
 .detail-placeholder {
   padding: 48px 24px;
@@ -336,7 +331,7 @@
   flex: none;
 }
 .so-big {
-  color: var(--gold-text);
+  color: var(--primary-text);
   font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -384,7 +379,7 @@
   padding: 2px 0;
   background: none;
   border: none;
-  color: var(--gold-text);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 500;
 }
@@ -412,12 +407,12 @@
    BREAKDOWN PANEL (inside the details box)
    --------------------------------------------------------------------- */
 .breakdown {
-  padding: 16px;
+  padding: 18px;
   background: var(--panel);
-  border: 1px solid var(--line-strong);
-  border-bottom: 3px solid var(--gold);
-  border-radius: 12px;
-  color: var(--text);
+  border: 1px solid var(--tile-line);
+  border-bottom: 4px solid var(--accent);
+  border-radius: 14px;
+  color: var(--panel-text);
 }
 .breakdown-head {
   display: flex;
@@ -427,24 +422,24 @@
 }
 .breakdown-head h3 {
   margin: 0;
-  color: var(--gold-text);
+  color: var(--panel-heading);
   font-size: 17px;
 }
 .pill {
-  padding: 3px 10px;
-  border: 1px solid var(--gold);
+  padding: 3px 12px;
+  border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  color: var(--gold-text);
+  color: var(--panel-heading);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .breakdown button.tile-edit {
-  padding: 3px 10px; /* same size as .pill */
+  padding: 3px 12px; /* same size as .pill */
   background: transparent;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  color: var(--gold-text);
+  color: var(--panel-heading);
   font-size: 12px;
   font-weight: 400;
   line-height: inherit;
@@ -452,9 +447,9 @@
   cursor: pointer;
 }
 .breakdown button.tile-edit:hover:not(:disabled) {
-  background: var(--gold-tint);
+  background: var(--primary-tint);
+  border-color: var(--panel-heading);
 }
-
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -498,13 +493,6 @@
   margin-top: 4px;
   color: var(--tile-text);
   font-size: 12px;
-}
-.tile.accent {
-  background: var(--gold-tint);
-  border-color: var(--gold);
-}
-.tile.accent .tile-value:not(.dim) {
-  color: var(--gold-text);
 }
 
 /* ---------------------------------------------------------------------
@@ -604,7 +592,7 @@
   padding: 16px 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--gold);
+  border-left: 4px solid var(--primary);
   border-radius: 12px;
 }
 .sheet-name {
@@ -634,6 +622,6 @@
   max-width: 560px;
 }
 .sheet-picker a {
-  color: var(--gold-text);
+  color: var(--primary-text);
   font-weight: 600;
 }
