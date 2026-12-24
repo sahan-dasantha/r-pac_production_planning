@@ -56,6 +56,7 @@ export default function App() {
         }
       >
         <Route index element={<Home />} />
+        <Route path="job-plan" element={<JobPlans />} />
       </Route>
 
       {/* Default route */}

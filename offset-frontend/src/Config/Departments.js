@@ -4,7 +4,7 @@
 // `ready: false` -> the card opens a "Coming soon" page.
 //
 // To open another department later: set ready to true, give it a path, a
-// description and tabs, and add its routes in App.jsx (copy the OFF SET block).
+// description and tabs, and add its routes in App.jsx.
 
 // Every page of the OFF SET department lives under this address.
 export const OFFSET = "/offset";
@@ -40,7 +40,10 @@ export const DEPARTMENTS = [
     path: "/pfl",
     description:
       "Manage PFL production planning, orders and daily production activities.",
-    tabs: [{ to: "/pfl", label: "Home", end: true }],
+    tabs: [
+      { to: "/pfl", label: "Home", end: true },
+      { to: "/pfl/job-plan", label: "Job Plans" },
+    ],
   },
   { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
   { slug: "thermal", name: "THERMAL", ready: false },
