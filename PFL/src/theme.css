@@ -1,0 +1,466 @@
+/* =====================================================================
+   THEME: the same colours and fonts as the colleague's software.
+   The values in the first block are copied from their theme.css.
+   This file is loaded last, so it changes the look of every page.
+   To change a colour later, change it in the lists below.
+   ===================================================================== */
+
+:root {
+  /* Copied exactly from the colleague's theme.css */
+  --bg: #fbf6e6;
+  --surface: #fffefa;
+  --gold: #d4a72c;
+  --gold-hover: #e2b93d;
+  --gold-deep: #8c6a0f;
+  --gold-tint: #f6ebc8;
+  --gold-wash: #fbf3d8;
+  --umber: #2b2112;
+  --muted: #6b5a3c;
+  --line: #e6d9b0;
+  --danger: #9b2c1f;
+  --danger-bg: #fbe9e4;
+
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Newsreader", Georgia, "Times New Roman", serif;
+
+  /* Only for our dashboard (measured from the screenshots, not from their file) */
+  --umber-line: #4c3c20;
+  --on-umber: #c8b78e;
+  --success: #276b43;
+  --success-bg: #e5f1e4;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+/* ---------- Page basics ---------- */
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--umber);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+
+/* NEW: the centered column. Header, tabs and cards all line up on the same edges. */
+.app-shell {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}
+
+/* NEW: the page content starts right under the tabs, without extra space at the sides */
+.page {
+  padding: 20px 0 0;
+}
+
+.page h1 {
+  font-family: var(--font-head);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--umber);
+}
+
+.subtitle {
+  color: var(--muted);
+}
+
+/* NEW: the gold edge on top of a card is 2 px, like in their software */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--gold);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-deep);
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn-primary,
+.btn-secondary {
+  min-height: 0;
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.btn-primary {
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--umber);
+}
+
+.btn-primary:hover {
+  background: var(--gold-hover);
+}
+
+.btn-secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--umber);
+}
+
+.btn-secondary:hover {
+  background: var(--gold-tint);
+}
+
+.choose-link {
+  color: var(--gold-deep);
+  font-family: var(--font-body);
+}
+
+.move-bar-button {
+  background: var(--surface);
+  font-family: var(--font-body);
+}
+
+/* ---------- Status tags ---------- */
+
+.tag {
+  padding: 2px 12px;
+  line-height: 1.4;
+}
+
+.tag-met {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.tag-risk {
+  background: var(--gold-wash);
+  color: var(--umber);
+}
+
+.tag-not-met {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* ---------- NEW: Header box and tabs, like their "Offset Planner" header ---------- */
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 57px;
+  padding: 8px 16px;
+  background: var(--umber);
+  border-bottom: 2px solid var(--gold);
+  border-radius: 10px;
+}
+
+.app-title {
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--gold);
+}
+
+.app-date {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--bg);
+}
+
+.navbar {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--gold);
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nav-tab:hover {
+  background: var(--gold-tint);
+  color: var(--umber);
+}
+
+.nav-tab.active {
+  background: var(--gold);
+  color: var(--umber);
+}
+
+/* ---------- Delivery dates page ---------- */
+
+.summary-label {
+  color: var(--muted);
+}
+
+.summary-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--umber);
+}
+
+.orders-table th {
+  background: var(--gold-wash);
+  color: var(--muted);
+}
+
+.orders-table td {
+  border-top-color: var(--line);
+}
+
+.orders-table tbody tr:hover {
+  background: var(--gold-tint);
+}
+
+.so-link {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--umber);
+}
+
+.so-link:hover {
+  color: var(--gold-deep);
+}
+
+.chance-bar {
+  background: var(--gold-tint);
+}
+
+.chance-bar-fill {
+  background: var(--gold);
+}
+
+/* ---------- Order profile page ---------- */
+
+.back-link {
+  color: var(--gold-deep);
+}
+
+.detail-card h2 {
+  font-family: var(--font-head);
+  font-weight: 600;
+  color: var(--umber);
+}
+
+.big-date {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+
+.step-row,
+.edit-step {
+  border-top-color: var(--line);
+}
+
+.field,
+.time-label,
+.note,
+.choose-label,
+.accepted-extra {
+  color: var(--muted);
+}
+
+/* Input boxes and drop-downs: the same look as in their software */
+.edit-step select,
+.edit-step input,
+.choose-panel input[type="date"] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--umber);
+  font-family: var(--font-body);
+}
+
+.edit-step select:focus-visible,
+.edit-step input:focus-visible,
+.choose-panel input[type="date"]:focus-visible {
+  outline: none;
+  border-color: var(--gold-deep);
+  box-shadow: 0 0 0 3px rgba(212, 167, 44, 0.35);
+}
+
+/* Red boxes: like their ".error" box, with a stripe on the left */
+.problems,
+.clash-box {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-left: 3px solid var(--danger);
+  border-radius: 4px;
+}
+
+/* Gold boxes for notes and warnings */
+.choose-warning,
+.edited-note {
+  background: var(--gold-wash);
+  color: var(--umber);
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+}
+
+.accepted-note {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.choose-result {
+  background: var(--gold-wash);
+}
+
+.choose-panel {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.chance-track {
+  background: var(--gold-tint);
+}
+
+.chance-fill {
+  background: var(--gold);
+}
+
+/* The "Chance of finishing" card becomes a dark brown panel.
+   To go back to a light card, delete this whole block (until the next heading). */
+.detail-card:has(.chance-row) {
+  background: var(--umber);
+  border-color: var(--umber);
+  border-top-color: var(--gold);
+  color: var(--bg);
+}
+
+.detail-card:has(.chance-row) h2 {
+  color: var(--gold);
+}
+
+.detail-card:has(.chance-row) .note {
+  color: var(--on-umber);
+}
+
+.detail-card:has(.chance-row) .chance-label {
+  color: var(--bg);
+}
+
+.detail-card:has(.chance-row) .chance-track {
+  background: var(--umber-line);
+}
+
+.detail-card:has(.chance-row) .chance-fill {
+  background: var(--gold);
+}
+
+.detail-card:has(.chance-row) .chance-value {
+  color: #fff;
+}
+
+/* ---------- Schedule board ---------- */
+
+.legend-item {
+  color: var(--muted);
+}
+
+.move-bar-wrap {
+  background: var(--bg);
+}
+
+.move-bar-idle {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.move-bar-ok {
+  background: var(--success-bg);
+  border-color: #9ad1b0;
+  color: var(--success);
+}
+
+.move-bar-bad {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.board-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+
+.board-row {
+  border-top-color: var(--line);
+}
+
+.machine-cell {
+  background: var(--surface);
+}
+
+.machine-name {
+  border-right-color: var(--line);
+}
+
+.group-row,
+.group-row .machine-cell {
+  background: var(--gold-wash);
+}
+
+.group-label {
+  color: var(--muted);
+}
+
+.day-cell {
+  border-left-color: var(--line);
+}
+
+.shift-row {
+  color: var(--muted);
+}
+
+.board-track {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+}
+
+.job-bar {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* A locked job is dark brown, with a lock */
+.job-bar.job-bar-locked,
+.swatch-locked {
+  background: var(--umber);
+  border-color: var(--umber);
+  color: var(--surface);
+}
+
+/* A machine breakdown is warm grey and dashed */
+.job-bar.job-bar-down,
+.swatch-down {
+  background: #ece5d0;
+  border-color: #8a7a55;
+  color: #4a3f28;
+}
+
+.job-bar.job-bar-clash {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--danger);
+}
+
+.drop-preview-bad {
+  background: rgba(155, 44, 31, 0.14);
+  border-color: var(--danger);
+}

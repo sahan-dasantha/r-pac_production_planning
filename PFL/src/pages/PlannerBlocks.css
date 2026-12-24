@@ -1,0 +1,335 @@
+/* The planner card, the machine blocks and the table of the real plan */
+
+/* ---------- The planner card ---------- */
+
+.planner-card {
+  margin-top: 20px;
+  padding: 20px 24px;
+}
+
+.planner-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.planner-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.planner-help {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.planner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.planner-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.planner-field select,
+.planner-field input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--umber);
+  font: inherit;
+}
+
+.planner-field select:focus,
+.planner-field input:focus {
+  outline: none;
+  border-color: var(--gold-deep);
+  box-shadow: 0 0 0 3px rgba(212, 167, 44, 0.35);
+}
+
+.planner-controls .btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.helper-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.helper-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.helper-dot-up {
+  background: var(--success);
+}
+
+.helper-dot-down {
+  background: var(--danger);
+}
+
+.planner-running {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  background: var(--gold-wash);
+  font-weight: 600;
+}
+
+.planner-card .problems {
+  margin-top: 16px;
+}
+
+.planner-empty {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.planner-result {
+  margin-top: 16px;
+}
+
+.planner-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.planner-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.planner-badge-proven {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.planner-badge-partial {
+  border: 1px solid var(--gold);
+  background: var(--gold-wash);
+  color: var(--umber);
+}
+
+.planner-made {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.planner-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.planner-fact {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--gold-wash);
+}
+
+.planner-fact span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.planner-fact b {
+  font-family: var(--font-mono);
+  font-size: 18px;
+}
+
+.planner-warning {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  background: var(--gold-wash);
+  font-size: 14px;
+}
+
+.planner-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.planner-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.planner-day b {
+  font-size: 14px;
+}
+
+.planner-day-unused {
+  color: var(--muted);
+}
+
+/* ---------- One block for each machine ---------- */
+
+.machine-block {
+  margin-top: 28px;
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.block-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.block-count {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* overflow-x: auto lets the table scroll sideways if it is wider than the card */
+.machine-block .orders-table-card {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.machine-block .pagination {
+  margin-top: 8px;
+}
+
+.empty-message {
+  margin: 28px 0 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- The table of the real plan ---------- */
+
+.planner-table .pcol-order {
+  width: 132px;
+}
+
+.planner-table .pcol-customer {
+  width: 180px;
+}
+
+.planner-table .pcol-type {
+  width: 120px;
+}
+
+.planner-table .pcol-material {
+  width: 96px;
+}
+
+.planner-table .pcol-clicks {
+  width: 84px;
+}
+
+.planner-table .pcol-date {
+  width: 112px;
+}
+
+.planner-table .pcol-shift {
+  width: 76px;
+}
+
+.planner-table .pcol-status {
+  width: 132px;
+}
+
+/* Reference column: one line, with a gap before Customer.
+   Codes too long for the column end with "..."; hover shows the full code. */
+.planner-table .pcol-reference {
+  width: 300px;
+}
+
+.planner-table .reference-cell {
+  padding-right: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.planner-table tbody tr {
+  cursor: default;
+}
+
+.planner-table .so-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.planner-table .number-cell {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.planner-table th.number-cell {
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* The line above each day (or each group of waiting jobs) */
+.orders-table tbody tr.group-heading-row,
+.orders-table tbody tr.group-heading-row:hover {
+  background: var(--gold-wash);
+  cursor: default;
+}
+
+.group-heading-row td {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Which Excel sheet is in use (under the helper line) */
+.planner-source {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.planner-source b {
+  color: var(--umber);
+}

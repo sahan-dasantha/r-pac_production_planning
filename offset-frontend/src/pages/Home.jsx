@@ -8,6 +8,8 @@ import { getSelectedBatch, saveSelectedBatch } from "../utils/selectedBatch";
 import SheetTable from "../Components/SheetTable";
 import "./Home.css";
 
+import { useAuth } from "../context/AuthContext";
+
 const plural = (n, word) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 
@@ -37,6 +39,13 @@ const todayText = () =>
  */
 export default function Home() {
   const navigate = useNavigate(); // moves to another tab
+
+  const { user } = useAuth();
+  const department = getDepartment(currentSlug());
+  // Only the users of this department see this department's delivery dates site.
+  const deliveryUrl = user?.departments?.includes(department?.name)
+    ? department?.deliveryUrl
+    : null;
 
   // ---------- Today's date (changes by itself when midnight passes) ----------
   const [today, setToday] = useState(todayText);
@@ -292,7 +301,14 @@ export default function Home() {
 
   return (
     <div className="home">
-      <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{today}</p>
+      <div className="home-top">
+        <p style={{ margin: 0, fontWeight: 600 }}>{today}</p>
+        {deliveryUrl && (
+          <a className="delivery-link" href={deliveryUrl}>
+            Manage Delivery Dates
+          </a>
+        )}
+      </div>
 
       <UploadPanel
         batches={batches}

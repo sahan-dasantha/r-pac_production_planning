@@ -1,0 +1,468 @@
+/* The References tab */
+
+/* ---------- The machines with their number of references ---------- */
+
+.ref-machines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ref-machine-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-machine-chip b {
+  color: var(--umber);
+}
+
+/* ---------- Add a reference ---------- */
+
+.ref-add {
+  margin-top: 20px;
+  padding: 20px 24px;
+}
+
+.ref-add h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.ref-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ref-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-add-input {
+  flex: 1 1 280px;
+}
+
+.ref-add .problems {
+  margin-top: 12px;
+}
+
+/* Boxes and drop-downs of this tab */
+.ref-input {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--umber);
+  font: inherit;
+}
+
+.ref-input:focus {
+  outline: none;
+  border-color: var(--gold-deep);
+  box-shadow: 0 0 0 3px rgba(212, 167, 44, 0.35);
+}
+
+/* ---------- The table ---------- */
+
+/* The table never gets narrower than 760px; on small screens it
+   scrolls sideways instead of squeezing the Reference column */
+.orders-table.ref-table {
+  min-width: 760px;
+}
+
+/* Each reference on one line; too long ones end with "..." */
+.ref-table .reference-cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ref-table .ref-col-machine {
+  width: 130px;
+}
+
+.ref-table .ref-col-material {
+  width: 190px;
+}
+
+.ref-table .ref-col-updated {
+  width: 120px;
+}
+
+.ref-table .ref-col-actions {
+  width: 170px;
+}
+
+.ref-table tbody tr {
+  cursor: default;
+}
+
+.ref-table .ref-input {
+  width: 100%;
+}
+
+.ref-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ref-actions .icon-button + .icon-button {
+  margin-left: 4px;
+}
+
+.ref-editing {
+  background: var(--gold-wash);
+}
+
+.ref-small {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.ref-actions .ref-small + .ref-small {
+  margin-left: 6px;
+}
+
+/* ---------- The material tags ---------- */
+
+.mat-tag {
+  padding: 4px 14px;
+  font-size: 13px;
+}
+
+.mat-tag-coated {
+  border: 1px solid var(--gold);
+  background: var(--gold-wash);
+  color: var(--umber);
+}
+
+.mat-tag-uncoated {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.mat-tag-none {
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* =====================================================================
+   SM numbers, SM columns and the Excel upload
+   ===================================================================== */
+
+/* ---------- Add a reference: the SM boxes ---------- */
+
+.ref-add-sm {
+  margin-top: 12px;
+}
+
+.ref-sm-field {
+  flex: 0 1 150px;
+}
+
+.ref-sm-field .ref-input {
+  width: 100%;
+}
+
+/* ---------- Hint under the filters ---------- */
+
+.ref-view-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- The SM table ---------- */
+
+.ref-table-sm .ref-col-reference {
+  width: 260px;
+}
+
+.ref-table-sm .ref-col-value {
+  width: 150px;
+}
+
+/* The table has fixed column widths, so long text must wrap inside its own
+   cell (it never runs over the next column) */
+.ref-table-sm th,
+.ref-table-sm .ref-value-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ref-table-sm td {
+  vertical-align: middle;
+}
+
+.ref-empty-value {
+  color: var(--muted);
+}
+
+/* "Upload an Excel sheet to create the table." */
+.ref-empty-table {
+  margin-top: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- The Excel upload ---------- */
+
+.ref-import {
+  margin-top: 20px;
+  padding: 20px 24px;
+}
+
+.ref-import h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.ref-import h3 {
+  margin: 20px 0 6px;
+  font-size: 16px;
+}
+
+.ref-import-closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ref-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ref-import-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-import .ref-input[type="file"] {
+  padding: 6px 8px;
+}
+
+.ref-import-box {
+  margin-top: 14px;
+  padding: 10px 14px;
+}
+
+.ref-import-box ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.ref-import-box p {
+  margin: 6px 0 0;
+}
+
+.ref-import-result {
+  margin-top: 4px;
+}
+
+.ref-import-result > .ref-machines {
+  margin-top: 16px;
+}
+
+/* New columns and left-out columns of the sheet */
+.ref-import-columns .ref-machine-chip i {
+  margin-left: 4px;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--gold-deep);
+}
+
+/* New rows and changed rows */
+.ref-import-scroll {
+  overflow-x: auto;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* The preview tables size their columns to their content and scroll sideways */
+.orders-table.ref-import-table {
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+}
+
+.ref-import-table th,
+.ref-import-table td {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
+.ref-import-table tbody tr {
+  cursor: default;
+}
+
+.ref-import-table .reference-cell {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ref-import-change span:first-child {
+  color: var(--muted);
+}
+
+.ref-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.ref-import-actions .btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Upload steps: columns, machines and duplicate rows ---------- */
+
+.ref-import-status {
+  align-self: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-import-rows b {
+  color: var(--umber);
+}
+
+.ref-pick {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.ref-pick legend {
+  padding: 0 6px;
+  font-family: var(--font-head);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--umber);
+}
+
+.ref-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ref-pick-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ref-pick-item:hover {
+  background: var(--gold-wash);
+}
+
+.ref-pick-item input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold-deep);
+  cursor: pointer;
+}
+
+.ref-pick-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ref-pick-type {
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ref-pick-warning {
+  display: inline-flex;
+  align-items: center;
+  color: var(--gold-deep);
+}
+
+.ref-pick-examples {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-conflicts {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ref-duplicates-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.ref-import-result > .ref-machines {
+  margin-top: 16px;
+}
+/* ---------- PFL references table: column widths ---------- */
+
+.ref-table-pfl .ref-col-num {
+  width: 84px;
+}
+
+.ref-table-pfl .ref-col-fits {
+  width: 130px;
+}
+
+.ref-table-pfl .ref-col-machine {
+  width: 150px;
+}
+
+.ref-table-pfl td {
+  vertical-align: middle;
+}
+
+.ref-table-pfl .ref-input {
+  min-width: 0;
+}

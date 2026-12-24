@@ -1,0 +1,9 @@
+clingo
+flask
+pandas
+openpyxl
+clingo
+flask
+pandas
+openpyxl
+psycopg[binary]

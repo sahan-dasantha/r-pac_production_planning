@@ -1,0 +1,182 @@
+/* =====================================================================
+   DARK THEME
+   Every rule here starts with  html[data-theme="dark"]  so it only works
+   when the dark theme is on. The light theme (theme.css) is not changed.
+   This file is loaded last. To change a dark colour, change it below.
+   ===================================================================== */
+
+/* ---------- The dark colours ---------- */
+
+html[data-theme="dark"] {
+  /* Makes the browser's own parts dark too: date pickers, drop-downs, scroll bars */
+  color-scheme: dark;
+
+  --bg: #17120b;
+  --surface: #221b10;
+  --gold: #d4a72c;
+  --gold-hover: #e2b93d;
+  --gold-deep: #e0b84a;      /* gold text and links: brighter, so it can be read on dark */
+  --gold-tint: #3a2f18;
+  --gold-wash: #2d2412;
+  --umber: #f3e8c8;          /* the main text colour */
+  --muted: #b9a97f;
+  --line: #473b21;
+  --danger: #f0907f;
+  --danger-bg: #3f1d17;
+  --umber-line: #5d4c2a;
+  --on-umber: #c8b78e;
+  --success: #86d3a3;
+  --success-bg: #1c3724;
+
+  /* New: the raised dark panels (header and "Chance of finishing") and text on them */
+  --panel: #2f2415;
+  --on-panel: #fbf6e6;
+  /* New: dark text for things that have a gold background (buttons, the active tab) */
+  --on-gold: #2b2112;
+  /* New: soft grey text (used by "Not calculated yet") */
+  --ink-soft: #b9a97f;
+}
+
+/* While the theme is changing, the colours fade softly (set by utils/theme.js) */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease,
+    fill 0.3s ease, stroke 0.3s ease !important;
+}
+
+/* ---------- Header and tabs ---------- */
+
+html[data-theme="dark"] .app-header {
+  background: var(--panel);
+}
+
+html[data-theme="dark"] .app-date {
+  color: var(--on-panel);
+}
+
+html[data-theme="dark"] .nav-tab.active {
+  color: var(--on-gold);
+}
+
+/* ---------- Buttons ---------- */
+
+html[data-theme="dark"] .btn-primary {
+  color: var(--on-gold);
+}
+
+html[data-theme="dark"] .btn-danger {
+  border-color: #b5402f;
+  background: #b5402f;
+  color: #fff;
+}
+
+html[data-theme="dark"] .btn-danger:hover:not(:disabled) {
+  border-color: #cf5645;
+  background: #cf5645;
+}
+
+/* ---------- "Chance of finishing" panel ---------- */
+
+html[data-theme="dark"] .detail-card:has(.chance-row) {
+  background: var(--panel);
+  border-color: var(--panel);
+  border-top-color: var(--gold);
+  color: var(--on-panel);
+}
+
+html[data-theme="dark"] .detail-card:has(.chance-row) .chance-label {
+  color: var(--on-panel);
+}
+
+/* ---------- Messages and dialogs ---------- */
+
+html[data-theme="dark"] .orders-notice {
+  border-color: #3d7a57;
+}
+
+html[data-theme="dark"] .confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- Schedule board ---------- */
+
+html[data-theme="dark"] .move-bar-ok {
+  border-color: #3d7a57;
+}
+
+html[data-theme="dark"] .drop-preview-ok {
+  background: rgba(70, 180, 120, 0.2);
+  border-color: #46b478;
+}
+
+html[data-theme="dark"] .drop-preview-bad {
+  background: rgba(240, 110, 90, 0.22);
+  border-color: var(--danger);
+}
+
+/* The colour of each kind of step: a dark tint of the same colour, with light text */
+html[data-theme="dark"] .job-bar,
+html[data-theme="dark"] .job-bar.job-bar-printing,
+html[data-theme="dark"] .swatch-printing {
+  background: #1f2f58;
+  border-color: #5b86f0;
+  color: #d6e2ff;
+}
+
+html[data-theme="dark"] .job-bar.job-bar-varnish,
+html[data-theme="dark"] .swatch-varnish {
+  background: #173a27;
+  border-color: #3fae74;
+  color: #c9f0d8;
+}
+
+html[data-theme="dark"] .job-bar.job-bar-softTouch,
+html[data-theme="dark"] .swatch-softTouch {
+  background: #33244f;
+  border-color: #9a77de;
+  color: #e4d8fb;
+}
+
+html[data-theme="dark"] .job-bar.job-bar-pasting,
+html[data-theme="dark"] .swatch-pasting {
+  background: #4a2e12;
+  border-color: #e29a4a;
+  color: #fde0c0;
+}
+
+html[data-theme="dark"] .job-bar.job-bar-doubleTape,
+html[data-theme="dark"] .swatch-doubleTape {
+  background: #123c40;
+  border-color: #35b5be;
+  color: #c6f1f3;
+}
+
+html[data-theme="dark"] .job-bar.job-bar-dieCutting,
+html[data-theme="dark"] .swatch-dieCutting {
+  background: #4d1f35;
+  border-color: #d9669e;
+  color: #fbd3e5;
+}
+html[data-theme="dark"] .job-bar.job-bar-cutting,
+html[data-theme="dark"] .swatch-cutting {
+  background: #4d1f35;
+  border-color: #d9669e;
+  color: #fbd3e5;
+}
+/* A locked job is a lighter brown, so it still stands out */
+html[data-theme="dark"] .job-bar.job-bar-locked,
+html[data-theme="dark"] .swatch-locked {
+  background: #6b5428;
+  border-color: #8c7034;
+  color: #fff8e1;
+}
+
+/* A machine breakdown is warm grey and dashed */
+html[data-theme="dark"] .job-bar.job-bar-down,
+html[data-theme="dark"] .swatch-down {
+  background: #3a3526;
+  border-color: #8a7a55;
+  color: #d9cfae;
+}

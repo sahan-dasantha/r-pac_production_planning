@@ -41,6 +41,8 @@ export const DEPARTMENTS = [
     description:
       "Manage PFL production planning, orders and daily production activities.",
     tabs: [{ to: "/pfl", label: "Home", end: true }],
+    // The delivery dates site of pfl department
+    deliveryUrl: import.meta.env.VITE_PFL_DELIVERY_URL,
   },
   { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
   { slug: "thermal", name: "THERMAL", ready: false },

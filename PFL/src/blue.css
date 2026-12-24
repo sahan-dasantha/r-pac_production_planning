@@ -1,0 +1,208 @@
+/* =====================================================================
+   BLUE, RED AND WHITE PALETTE  (matches the r-pac "Print layout helper" page)
+   Every rule below starts with  html[data-palette="blue"]  so it works only
+   when the blue palette is on. The gold palette is not changed at all.
+   This file is loaded LAST (see main.jsx). To change a colour, change it here.
+   ===================================================================== */
+
+/* ---------- The palette button (shown in both palettes) ---------- */
+
+.palette-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--umber-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.palette-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: #fff;
+}
+
+.palette-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.palette-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+}
+
+.palette-dot-gold {
+  background: #d4a72c;
+}
+.palette-dot-brown {
+  background: #2b2112;
+}
+.palette-dot-blue {
+  background: #1f4fd8;
+}
+.palette-dot-red {
+  background: #d8362a;
+}
+
+/* ---------- Light blue palette: the colours ---------- */
+
+html[data-palette="blue"] {
+  --bg: #f3f6fc;
+  --surface: #ffffff;
+  --gold: #1f4fd8; /* the main blue (buttons, borders, bars) */
+  --gold-hover: #3a66e8;
+  --gold-deep: #1a3fae; /* blue text and links */
+  --gold-tint: #dfe8fb;
+  --gold-wash: #eef3fd;
+  --umber: #0f1f4a; /* dark navy: main text and dark panels */
+  --muted: #5a6788;
+  --line: #d3ddf0;
+  --danger: #c8271f;
+  --danger-bg: #fde8e6;
+  --umber-line: #2a3d7a;
+  --on-umber: #c4d0ee;
+  --brand-red: #d8362a;
+  --brand-gradient: linear-gradient(
+    100deg,
+    #0a3bb8 0%,
+    #1f4fd8 38%,
+    #b0344f 72%,
+    #d8362a 100%
+  );
+  --font-head: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- Dark + blue palette: the colours ---------- */
+
+html[data-palette="blue"][data-theme="dark"] {
+  --bg: #0a1226;
+  --surface: #111c3a;
+  --gold: #4b7bff;
+  --gold-hover: #6a93ff;
+  --gold-deep: #8fb0ff;
+  --gold-tint: #1a2b5c;
+  --gold-wash: #13224a;
+  --umber: #e8eefc;
+  --muted: #9fb0d8;
+  --line: #26386b;
+  --danger: #ff8a7d;
+  --danger-bg: #3a1620;
+  --umber-line: #2f4580;
+  --on-umber: #c4d0ee;
+  --panel: #16244a;
+  --on-panel: #f2f6ff;
+  --on-gold: #ffffff;
+  --brand-red: #e8483b;
+  --brand-gradient: linear-gradient(
+    100deg,
+    #0a2a82 0%,
+    #1a3fae 38%,
+    #8a2c47 72%,
+    #b02d24 100%
+  );
+}
+
+/* ---------- Headings ---------- */
+
+html[data-palette="blue"] h1,
+html[data-palette="blue"] h2,
+html[data-palette="blue"] h3 {
+  font-weight: 700;
+}
+
+/* ---------- Header and tabs ---------- */
+
+html[data-palette="blue"] .app-header {
+  background: var(--brand-gradient);
+  border-bottom: 2px solid var(--brand-red);
+}
+
+html[data-palette="blue"] .app-title,
+html[data-palette="blue"] .app-date {
+  color: #fff;
+}
+
+html[data-palette="blue"] .navbar {
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 0;
+}
+
+html[data-palette="blue"] .nav-tab {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--gold-deep);
+}
+
+html[data-palette="blue"] .nav-tab:hover {
+  background: var(--gold-tint);
+  color: var(--umber);
+}
+
+html[data-palette="blue"] .nav-tab.active {
+  border-color: transparent;
+  background: var(--brand-gradient);
+  color: #fff;
+}
+
+/* ---------- Buttons and cards ---------- */
+
+html[data-palette="blue"] .btn-primary {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #fff;
+}
+
+html[data-palette="blue"] .btn-primary:hover {
+  background: var(--gold-hover);
+}
+
+html[data-palette="blue"] .btn-secondary {
+  border-color: var(--gold);
+  color: var(--gold-deep);
+}
+
+html[data-palette="blue"] .card {
+  border-top: 3px solid var(--gold);
+  border-radius: 12px;
+}
+
+/* Blue ring when a box or drop-down is selected */
+html[data-palette="blue"] input:focus,
+html[data-palette="blue"] select:focus,
+html[data-palette="blue"] input:focus-visible,
+html[data-palette="blue"] select:focus-visible {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(31, 79, 216, 0.3);
+}
+
+/* ---------- The dark "Chance of finishing" panels ---------- */
+
+html[data-palette="blue"] .detail-card:has(.chance-row) h2,
+html[data-palette="blue"] .chance-card-empty h2 {
+  color: #fff;
+}
+
+html[data-palette="blue"] .detail-card:has(.chance-row) .chance-fill {
+  background: #5b8cff;
+}
+
+/* ---------- Schedule board: locked job ---------- */
+
+html[data-palette="blue"][data-theme="dark"] .job-bar.job-bar-locked,
+html[data-palette="blue"][data-theme="dark"] .swatch-locked {
+  background: #2a3f8f;
+  border-color: #5b86f0;
+  color: #fff;
+}

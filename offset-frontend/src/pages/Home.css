@@ -625,3 +625,25 @@
   color: var(--primary-text);
   font-weight: 600;
 }
+
+/* Date on the left, the Delivery Dates link on the right */
+.home-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.delivery-link {
+  display: inline-block;
+  padding: 9px 16px;
+  background: var(--primary);
+  border-radius: 6px;
+  color: var(--on-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.delivery-link:hover {
+  opacity: 0.9;
+}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7-K Planner - preview</title>
+<style>
+  :root {
+    --cream: #fff8e1; --gold: #f4cc5c; --gold-dark: #e0aa32; --brown: #463c2d;
+    --line: #e8d9a8; --white: #ffffff; --ok: #3c7a3c; --warn: #b36b00; --bad: #a33a2a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--cream); color: var(--brown);
+         font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+  header { background: var(--brown); color: var(--cream); padding: 14px 24px; }
+  header h1 { margin: 0; font-family: Georgia, serif; font-size: 20px; font-weight: normal; }
+  header p { margin: 4px 0 0; font-size: 12px; opacity: .8; }
+  main { padding: 20px 24px; max-width: 1250px; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+         background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .bar label { font-size: 12px; }
+  select, input[type=file] { font-size: 13px; }
+  button { background: var(--gold); color: var(--brown); border: 1px solid var(--gold-dark);
+           border-radius: 6px; padding: 8px 18px; font-size: 14px; font-weight: bold; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { margin: 14px 0; font-size: 13px; }
+  .error { color: var(--bad); font-weight: bold; white-space: pre-wrap; }
+  .note  { background: #fff3cd; border: 1px solid #f0d98a; padding: 8px 12px; border-radius: 6px;
+           margin-bottom: 6px; font-size: 12px; }
+  .block { background: var(--white); border: 1px solid var(--line); border-radius: 8px;
+           margin-bottom: 22px; overflow: hidden; }
+  .block h2 { margin: 0; background: var(--brown); color: var(--cream);
+              font-family: Georgia, serif; font-size: 17px; font-weight: normal; padding: 10px 16px; }
+  .block .sub { padding: 8px 16px; font-size: 12px; border-bottom: 1px solid var(--line); }
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: var(--gold); text-align: left; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+  td { padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+  td.num { text-align: right; }
+  tr.daystart td { border-top: 2px solid var(--gold-dark); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+  .planned { background: #e3f1e3; color: var(--ok); }
+  .waiting { background: #fdecc8; color: var(--warn); }
+  .needs_decision { background: #f6d9d4; color: var(--bad); }
+  .tag-coded { color: #7a5a00; font-weight: bold; }
+  .tag-uncoded { color: #555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Offset Planner - 7-K plan (preview)</h1>
+  <p>A small test page. The same data will be shown in your React dashboard.</p>
+</header>
+<main>
+  <div class="bar">
+    <label>Excel file (optional)<br><input type="file" id="file" accept=".xlsx"></label>
+    <label>Machine printed last<br>
+      <select id="last"><option value="uncoated">uncoated</option><option value="coated">coated</option></select>
+    </label>
+    <label>Plan starts on<br><input type="date" id="start"></label>
+    <button id="run">Run planner</button>
+  </div>
+  <div id="status">Press "Run planner". If no file is chosen, Inputs.xlsx from the ASP folder is used.</div>
+  <div id="result"></div>
+</main>
+
+<script>
+const API = "";                       // same address as this page
+const $ = id => document.getElementById(id);
+$("start").value = new Date().toISOString().slice(0, 10);
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined && text !== null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function fmtDate(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+const statusText = { planned: "Planned", waiting: "Waiting (next round)", needs_decision: "Needs planner decision" };
+
+// Order inside one machine: by date, then order in the day. Waiting and
+// "needs decision" jobs have no date, so they go to the end.
+function byDate(a, b) {
+  const ka = a.plan_date ? 0 : 1, kb = b.plan_date ? 0 : 1;
+  if (ka !== kb) return ka - kb;
+  if (a.plan_date !== b.plan_date) return a.plan_date < b.plan_date ? -1 : 1;
+  return (a.order_in_day || 0) - (b.order_in_day || 0);
+}
+
+function render(data) {
+  const out = $("result");
+  out.replaceChildren();
+  const m = data.meta;
+
+  const info = el("div", `${m.label}  Blanket changes: ${m.blanket_changes}.  ` +
+                         `Machine printed last: ${m.last_material}.  Made: ${m.generated_at.replace("T", " ")}`, "note");
+  out.appendChild(info);
+  data.warnings.forEach(w => out.appendChild(el("div", "Please check: " + w, "note")));
+
+  // Group jobs machine by machine
+  const machines = {};
+  data.jobs.forEach(j => (machines[j.machine] = machines[j.machine] || []).push(j));
+
+  Object.keys(machines).sort().forEach(name => {
+    const jobs = machines[name].sort(byDate);
+    const block = el("section", null, "block");
+    block.appendChild(el("h2", `${name}  (${jobs.length} jobs)`));
+    block.appendChild(el("div", data.days.map(d =>
+      `${fmtDate(d.date)}: ${d.clicks_planned.toLocaleString()} of ${m.capacity_per_day.toLocaleString()} clicks`
+    ).join("   |   "), "sub"));
+
+    const wrap = el("div", null, "wrap");
+    const table = el("table");
+    const head = el("tr");
+    ["Print date", "Order in day", "SO number", "Reference", "Customer", "Order type",
+     "Material", "Clicks", "Shift", "Status"].forEach(h => head.appendChild(el("th", h)));
+    table.appendChild(head);
+
+    let lastDate = null;
+    jobs.forEach(j => {
+      const tr = el("tr");
+      if (j.plan_date && j.plan_date !== lastDate) tr.className = "daystart";
+      lastDate = j.plan_date;
+      tr.appendChild(el("td", fmtDate(j.plan_date)));
+      tr.appendChild(el("td", j.order_in_day ?? "-", "num"));
+      tr.appendChild(el("td", j.so));
+      tr.appendChild(el("td", j.reference));
+      tr.appendChild(el("td", j.customer || "-"));
+      tr.appendChild(el("td", j.order_type));
+      tr.appendChild(el("td", j.material, j.material === "COATED" ? "tag-coded" : "tag-uncoded"));
+      tr.appendChild(el("td", j.clicks.toLocaleString(), "num"));
+      tr.appendChild(el("td", j.shift || "-"));
+      const st = el("td"); st.appendChild(el("span", statusText[j.status], "pill " + j.status));
+      tr.appendChild(st);
+      table.appendChild(tr);
+    });
+    wrap.appendChild(table);
+    block.appendChild(wrap);
+    out.appendChild(block);
+  });
+}
+
+$("run").addEventListener("click", async () => {
+  const btn = $("run"), status = $("status");
+  btn.disabled = true;
+  status.className = "";
+  status.textContent = "Planning... this can take up to a minute. Please wait.";
+  try {
+    const form = new FormData();
+    if ($("file").files[0]) form.append("file", $("file").files[0]);
+    form.append("last_material", $("last").value);
+    form.append("start_date", $("start").value);
+    const response = await fetch(API + "/api/plan", { method: "POST", body: form });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Something went wrong.");
+    status.textContent = "Done.";
+    render(data);
+  } catch (err) {
+    status.className = "error";
+    status.textContent = "Problem: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

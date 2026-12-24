@@ -1,0 +1,67 @@
+/* The date and the theme button sit together in the top right corner of the header */
+.app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--umber-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.theme-toggle:hover {
+  background: rgba(212, 167, 44, 0.2);
+  border-color: var(--gold);
+  transform: scale(1.06);
+}
+
+.theme-toggle:active {
+  transform: scale(0.96);
+}
+
+/* The header is dark in both themes, so the ring must be gold to be seen on it */
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* The new icon pops in when the theme changes */
+.theme-icon {
+  display: block;
+  animation: theme-icon-pop 0.45s ease;
+}
+
+@keyframes theme-icon-pop {
+  from {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon {
+    animation: none;
+  }
+
+  .theme-toggle,
+  .theme-toggle:hover,
+  .theme-toggle:active {
+    transition: none;
+    transform: none;
+  }
+}

@@ -1,0 +1,95 @@
+/* The tidy-up: collapsible machine blocks, test tools and small notes */
+
+/* ---------- Machine blocks that open and close ---------- */
+
+.machine-block .block-head {
+  display: block;
+  margin: 0;
+  font-size: 20px;
+}
+
+.block-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-arrow {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 2px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-3px);
+  transition: transform 0.15s;
+  align-self: center;
+}
+
+.block-toggle[aria-expanded="false"] .block-arrow {
+  transform: rotate(-45deg);
+}
+
+.block-name {
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.block-toggle .block-count {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ---------- Notes ---------- */
+
+.planner-note {
+  margin: 20px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  background: var(--gold-wash);
+  font-size: 14px;
+}
+
+.planner-note a {
+  color: var(--gold-deep);
+  font-weight: 600;
+}
+
+/* ---------- Test tools, closed until you open them ---------- */
+
+.test-tools {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.test-tools summary {
+  cursor: pointer;
+}
+
+.test-tools-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 12px;
+}
+
+.test-tools-body .btn-secondary {
+  padding: 6px 14px;
+  font-size: 14px;
+}
