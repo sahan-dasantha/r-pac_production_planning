@@ -165,6 +165,10 @@ class JobSerializer(serializers.ModelSerializer):
         required=False, allow_null=True)
     balance = serializers.SerializerMethodField()  # quantity - fg (null when FG is unknown)
 
+    # ---- PFL Main Sheet: size (from the reference) and the typed-over times ----
+    length = serializers.FloatField(source="reference.length", read_only=True, allow_null=True)
+    width = serializers.FloatField(source="reference.width", read_only=True, allow_null=True)
+
     # ---- the plan's own details (editable) ----
     reference_name = serializers.CharField(max_length=255)
     quantity = serializers.IntegerField(min_value=1, max_value=MAX_DB_INT)
@@ -180,9 +184,10 @@ class JobSerializer(serializers.ModelSerializer):
                   "current_stage", "docket_stage", "hold_status", "fg", "balance",
                   "reference_name", "quantity", "machine", "ups", "colours", "sides",
                   "impressions", "total_impressions", "total_clicks",
+                  "length", "width", "pfl_overrides",
                   "created_by", "created_at", "updated_at"]
         read_only_fields = ["impressions", "total_impressions", "total_clicks",
-                            "created_at", "updated_at"]
+                            "pfl_overrides", "created_at", "updated_at"]
 
     def get_balance(self, obj):
         fg = obj.sales_order.fg

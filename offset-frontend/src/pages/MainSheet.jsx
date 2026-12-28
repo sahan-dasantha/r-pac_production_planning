@@ -4,10 +4,11 @@ import { downloadMonthExcel } from "../api/files";
 import { deleteJob, listJobs, restoreJobs } from "../api/jobs";
 import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import JobEditModal from "../Components/JobEditModal";
+import { PflCells, PflHeadings } from "../Components/PflColumns";
 import { isoToDisplay } from "../utils/dates";
 import { errorMessage } from "../utils/errors";
 import "./MainSheet.css";
-import { basePath } from "../Config/Departments";
+import { basePath, currentSlug } from "../Config/Departments";
 
 const PAGE_SIZE = 50; // the same number as JobPagination in the backend
 
@@ -71,6 +72,9 @@ const isHeld = (job) => (job.hold_status ?? "").trim().toLowerCase() === "hold";
  * anything from this list. The jobs are shown in one table per order place month.
  */
 export default function Mainsheet() {
+  // PFL has its own columns (the details of its Job breakdown panel)
+  const isPfl = currentSlug() === "pfl";
+
   // ---------- Which jobs to show ----------
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
@@ -474,27 +478,33 @@ export default function Mainsheet() {
                         }}
                       />
                     </th>
-                    <th>Last updated date</th>
-                    <th>Current Stage</th>
-                    <th>Docket Stage</th>
-                    <th>SO Number</th>
-                    <th>Order Type</th>
-                    <th className="num">Quantity</th>
-                    <th className="num">FG</th>
-                    <th className="num">Balance</th>
-                    <th className="num">NOC</th>
-                    <th>References</th>
-                    <th>Customer</th>
-                    <th>Order place date</th>
-                    <th className="num">Value</th>
-                    <th className="num">Impression</th>
-                    <th className="num">Total Impression</th>
-                    <th className="num">UP Plan</th>
-                    <th className="num">No of Colours</th>
-                    <th className="num">No of Sides</th>
-                    <th className="num">Total Clicks</th>
-                    <th>Machine</th>
-                    <th>Hold/Unhold</th>
+                    {isPfl ? (
+                      <PflHeadings />
+                    ) : (
+                      <>
+                        <th>Last updated date</th>
+                        <th>Current Stage</th>
+                        <th>Docket Stage</th>
+                        <th>SO Number</th>
+                        <th>Order Type</th>
+                        <th className="num">Quantity</th>
+                        <th className="num">FG</th>
+                        <th className="num">Balance</th>
+                        <th className="num">NOC</th>
+                        <th>References</th>
+                        <th>Customer</th>
+                        <th>Order place date</th>
+                        <th className="num">Value</th>
+                        <th className="num">Impression</th>
+                        <th className="num">Total Impression</th>
+                        <th className="num">UP Plan</th>
+                        <th className="num">No of Colours</th>
+                        <th className="num">No of Sides</th>
+                        <th className="num">Total Clicks</th>
+                        <th>Machine</th>
+                        <th>Hold/Unhold</th>
+                      </>
+                    )}
                     <th></th>
                   </tr>
                 </thead>
@@ -526,48 +536,56 @@ export default function Mainsheet() {
                           }}
                         />
                       </td>
-                      {/* Changes whenever the plan is saved: edited, held/unheld, restored.
-                          Hovering shows the exact date and time. */}
-                      <td title={new Date(job.updated_at).toLocaleString()}>
-                        {job.updated_at
-                          ? new Date(job.updated_at).toLocaleDateString("en-GB")
-                          : ""}
-                      </td>
-                      <td>{job.current_stage ?? ""}</td>
-                      <td>{job.docket_stage ?? ""}</td>
-                      {/* Hovering the SO number shows who planned it and when */}
-                      <td
-                        title={`Planned by ${job.created_by} on ${new Date(
-                          job.created_at,
-                        ).toLocaleString()}`}
-                      >
-                        {job.so_number}
-                      </td>
-                      <td>{job.order_type}</td>
-                      <td className="num">{fmt(job.quantity)}</td>
-                      <td className="num">{fmtOrBlank(job.fg)}</td>
-                      <td className="num">{fmtOrBlank(job.balance)}</td>
-                      <td className="num">{fmt(job.noc)}</td>
-                      <td className="ref">{job.reference_name}</td>
-                      <td>{job.customer}</td>
-                      <td>
-                        {job.order_place_date
-                          ? isoToDisplay(job.order_place_date)
-                          : ""}
-                      </td>
-                      <td className="num">
-                        {job.value.toLocaleString("en-US", {
-                          maximumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="num">{fmt(job.impressions)}</td>
-                      <td className="num">{fmt(job.total_impressions)}</td>
-                      <td className="num">{fmt(job.ups)}</td>
-                      <td className="num">{fmt(job.colours)}</td>
-                      <td className="num">{fmt(job.sides)}</td>
-                      <td className="num total">{fmt(job.total_clicks)}</td>
-                      <td>{job.machine}</td>
-                      <td>{job.hold_status ?? ""}</td>
+                      {isPfl ? (
+                        <PflCells job={job} />
+                      ) : (
+                        <>
+                          {/* Changes whenever the plan is saved: edited, held/unheld, restored.
+                              Hovering shows the exact date and time. */}
+                          <td title={new Date(job.updated_at).toLocaleString()}>
+                            {job.updated_at
+                              ? new Date(job.updated_at).toLocaleDateString(
+                                  "en-GB",
+                                )
+                              : ""}
+                          </td>
+                          <td>{job.current_stage ?? ""}</td>
+                          <td>{job.docket_stage ?? ""}</td>
+                          {/* Hovering the SO number shows who planned it and when */}
+                          <td
+                            title={`Planned by ${job.created_by} on ${new Date(
+                              job.created_at,
+                            ).toLocaleString()}`}
+                          >
+                            {job.so_number}
+                          </td>
+                          <td>{job.order_type}</td>
+                          <td className="num">{fmt(job.quantity)}</td>
+                          <td className="num">{fmtOrBlank(job.fg)}</td>
+                          <td className="num">{fmtOrBlank(job.balance)}</td>
+                          <td className="num">{fmt(job.noc)}</td>
+                          <td className="ref">{job.reference_name}</td>
+                          <td>{job.customer}</td>
+                          <td>
+                            {job.order_place_date
+                              ? isoToDisplay(job.order_place_date)
+                              : ""}
+                          </td>
+                          <td className="num">
+                            {job.value.toLocaleString("en-US", {
+                              maximumFractionDigits: 2,
+                            })}
+                          </td>
+                          <td className="num">{fmt(job.impressions)}</td>
+                          <td className="num">{fmt(job.total_impressions)}</td>
+                          <td className="num">{fmt(job.ups)}</td>
+                          <td className="num">{fmt(job.colours)}</td>
+                          <td className="num">{fmt(job.sides)}</td>
+                          <td className="num total">{fmt(job.total_clicks)}</td>
+                          <td>{job.machine}</td>
+                          <td>{job.hold_status ?? ""}</td>
+                        </>
+                      )}
                       <td className="row-actions">
                         <button
                           className="secondary"

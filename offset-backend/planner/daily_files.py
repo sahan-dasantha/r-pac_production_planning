@@ -38,7 +38,7 @@ def read_day(text):
 def jobs_of_day(day):
     """Every job planned on `day`, in the order they were planned."""
     return (
-        Job.objects.select_related("sales_order__batch", "created_by")
+        Job.objects.select_related("sales_order__batch", "created_by", "reference")
         .annotate(day=TruncDate("created_at"))
         .filter(day=day)
         .order_by("created_at", "id")

@@ -512,7 +512,7 @@ class JobViewSet(
 
     def get_queryset(self):
         backfill_entries()
-        qs = Job.objects.select_related("sales_order__batch", "created_by")
+        qs = Job.objects.select_related("sales_order__batch", "created_by", "reference")
         batch = self.request.query_params.get("batch")  # ?batch=<id>, "none", or all batches
         if batch == "none":  # plans whose Excel sheet was deleted
             return qs.filter(sales_order__entries__isnull=True).order_by("-updated_at")
