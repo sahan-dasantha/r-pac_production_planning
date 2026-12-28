@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { deleteReference, searchReferences } from "../api/references";
 import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
 import ReferenceModal from "../Components/ReferenceModal";
+import { currentSlug } from "../Config/Departments";
 import { errorMessage } from "../utils/errors";
 import "./References.css"; // styles that belong to this page only
 
@@ -21,6 +22,7 @@ const machineLabel = (machine) => {
  * and theme.css; the extra touches for this table are in References.css.
  */
 export default function References() {
+  const isPfl = currentSlug() === "pfl"; // PFL has its own columns
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState({
@@ -123,10 +125,19 @@ export default function References() {
           <tr>
             <th>Reference</th>
             <th>UPs</th>
-            <th>Colours</th>
+            <th>{isPfl ? "No of Colors" : "Colours"}</th>
             <th>Sides</th>
-            <th>Machine</th>
-            <th>Last updated</th>
+            {isPfl ? (
+              <>
+                <th>Length</th>
+                <th>Width</th>
+              </>
+            ) : (
+              <>
+                <th>Machine</th>
+                <th>Last updated</th>
+              </>
+            )}
             <th></th>
           </tr>
         </thead>
@@ -137,11 +148,20 @@ export default function References() {
               <td>{r.ups}</td>
               <td>{r.colours}</td>
               <td>{r.sides}</td>
-              <td>{machineLabel(r.default_machine)}</td>
-              <td>
-                {new Date(r.updated_at).toLocaleDateString()}
-                {r.updated_by ? ` · ${r.updated_by}` : ""}
-              </td>
+              {isPfl ? (
+                <>
+                  <td>{r.length ?? "-"}</td>
+                  <td>{r.width ?? "-"}</td>
+                </>
+              ) : (
+                <>
+                  <td>{machineLabel(r.default_machine)}</td>
+                  <td>
+                    {new Date(r.updated_at).toLocaleDateString()}
+                    {r.updated_by ? ` · ${r.updated_by}` : ""}
+                  </td>
+                </>
+              )}
               <td>
                 <button className="secondary" onClick={() => setEditing(r)}>
                   Edit

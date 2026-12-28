@@ -3,6 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from .excel import normalize_name
+from .departments import current
 from .models import MACHINES, MAX_DB_INT, Job, Reference, ReferenceHistory, SalesOrder, UploadBatch, compute
 
 
@@ -13,7 +14,7 @@ class ReferenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reference
         fields = ["id", "name", "ups", "colours", "sides",
-                  "default_machine", "updated_at", "updated_by"]
+                  "length", "width", "default_machine", "updated_at", "updated_by"]
 
     def validate_name(self, value):
         value = " ".join(value.split())  # trim and collapse extra spaces
@@ -75,7 +76,8 @@ class SalesOrderSerializer(serializers.ModelSerializer):
         if ref is None:
             return None  # not in the Main Sheet -> the page offers "Add reference"
         return {"id": ref.id, "name": ref.name, "ups": ref.ups, "colours": ref.colours,
-                "sides": ref.sides, "default_machine": ref.default_machine}
+                "sides": ref.sides, "default_machine": ref.default_machine,
+                "length": ref.length, "width": ref.width}
 
     def get_job(self, obj):
         job = getattr(obj, "job", None)
@@ -85,17 +87,34 @@ class SalesOrderSerializer(serializers.ModelSerializer):
                 "colours": job.colours, "sides": job.sides,
                 "impressions": job.impressions,
                 "total_impressions": job.total_impressions,
-                "total_clicks": job.total_clicks}
+                "total_clicks": job.total_clicks,
+                "pfl_overrides": job.pfl_overrides}
 
 
 class PlanSerializer(serializers.Serializer):
     """What the planner sends when clicking Next."""
-    machine = serializers.ChoiceField(choices=MACHINES)
+    machine = serializers.ChoiceField(choices=MACHINES, required=False, allow_blank=True)
     ups = serializers.IntegerField(min_value=1, max_value=100000)
+    pfl_overrides = serializers.DictField(
+        child=serializers.FloatField(min_value=0, max_value=1e9), required=False)
     # Optional: the planner may edit these in the Job breakdown panel.
     # When they are not sent, the Main sheet values are used.
     colours = serializers.IntegerField(min_value=1, max_value=1000, required=False)
     sides = serializers.IntegerField(min_value=1, max_value=1000, required=False)
+
+    def validate_pfl_overrides(self, value):
+        allowed = {"material", "order_minutes", "change_minutes",
+                   "make_ready", "job_minutes", "job_hours"}
+        if set(value) - allowed:
+            raise serializers.ValidationError("Unknown value.")
+        return value
+
+    def validate(self, attrs):
+        # PFL has no machine selection; OFFSET still needs one.
+        attrs.setdefault("machine", "")
+        if current() != "PFL" and not attrs["machine"]:
+            raise serializers.ValidationError({"machine": "Select a machine."})
+        return attrs
 
 
 def check_overflow(quantity, ups, sides, colours):
@@ -149,7 +168,7 @@ class JobSerializer(serializers.ModelSerializer):
     # ---- the plan's own details (editable) ----
     reference_name = serializers.CharField(max_length=255)
     quantity = serializers.IntegerField(min_value=1, max_value=MAX_DB_INT)
-    machine = serializers.ChoiceField(choices=MACHINES)
+    machine = serializers.ChoiceField(choices=MACHINES, allow_blank=True)
     ups = serializers.IntegerField(min_value=1, max_value=100000)
     colours = serializers.IntegerField(min_value=1, max_value=1000)
     sides = serializers.IntegerField(min_value=1, max_value=1000)
@@ -187,6 +206,8 @@ class JobSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         job = self.instance
+        if current() != "PFL" and not attrs.get("machine", job.machine):
+            raise serializers.ValidationError({"machine": "Select a machine."})
         check_overflow(
             attrs.get("quantity", job.quantity), attrs.get("ups", job.ups),
             attrs.get("sides", job.sides), attrs.get("colours", job.colours),

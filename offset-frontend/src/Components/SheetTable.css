@@ -92,12 +92,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A reference (FG Description) that is not in the Main sheet yet. */
-.sheet-table td.ref-missing {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
 /* Plan status: a small coloured word. */
 .st-tag {
   padding: 1px 8px;
@@ -164,13 +158,6 @@
 /* A row ticked with its checkbox: the same colour as a hovered row. */
 .sheet-table tbody tr.ticked td {
   background: var(--primary-wash, #f7ecce);
-}
-
-/* A reference missing from the Main sheet stays red, even in a marked row. */
-.sheet-table tbody tr.selected td.ref-missing,
-.sheet-table tbody tr.ticked td.ref-missing,
-.sheet-table tbody tr:hover td.ref-missing {
-  background: var(--danger-bg);
 }
 
 /* Keyboard focus (Tab key) */

@@ -7,7 +7,7 @@ import JobEditModal from "../Components/JobEditModal";
 import { isoToDisplay } from "../utils/dates";
 import { errorMessage } from "../utils/errors";
 import "./MainSheet.css";
-import { OFFSET } from "../Config/Departments";
+import { basePath } from "../Config/Departments";
 
 const PAGE_SIZE = 50; // the same number as JobPagination in the backend
 
@@ -402,7 +402,7 @@ export default function Mainsheet() {
           ) : (
             <>
               No job plans yet.{" "}
-              <Link to={`${OFFSET}/plan`}>Plan the orders.</Link>
+              <Link to={`${basePath()}/job-plan`}>Plan the orders.</Link>
             </>
           )}
         </div>

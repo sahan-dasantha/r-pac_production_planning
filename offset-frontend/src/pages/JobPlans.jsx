@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listBatchOrders, planOrder, resetOrder, skipOrder } from "../api/jobs";
-import { getMachines } from "../api/references";
+import { getMachines, updateReference } from "../api/references";
 import BatchCompleteDialog from "../Components/BatchCompleteDialog";
 import OrderDetails from "../Components/OrderDetails";
 import OrderList from "../Components/OrderList";
 import ReferenceModal from "../Components/ReferenceModal";
-import { OFFSET } from "../Config/Departments";
+import { basePath } from "../Config/Departments";
 import { errorMessage } from "../utils/errors";
 import { getSelectedOrder, saveSelectedOrder } from "../utils/selectedBatch";
 import "./Home.css";
@@ -138,17 +138,12 @@ export default function JobPlans() {
   }
 
   // ---------- Buttons ----------
-  async function handleNext({ machine, ups, colours, sides }) {
+  async function handleNext(plan) {
     if (busy || !selected) return;
     setBusy(true);
     setActionError("");
     try {
-      const updated = await planOrder(selected.id, {
-        machine,
-        ups,
-        colours,
-        sides,
-      });
+      const updated = await planOrder(selected.id, plan);
       advance(replace(updated), updated.id);
     } catch (err) {
       setActionError(errorMessage(err, "Could not save the plan"));
@@ -184,6 +179,37 @@ export default function JobPlans() {
     }
   }
 
+  // Length / Width edited here: save them on the reference, then update every
+  // order that uses it. Returns true when saved.
+  async function handleSaveSize(changes) {
+    if (busy || !selected?.reference) return false;
+    setBusy(true);
+    setActionError("");
+    try {
+      const saved = await updateReference(selected.reference.id, changes);
+      setOrders((list) =>
+        list.map((o) =>
+          o.reference?.id === saved.id
+            ? {
+                ...o,
+                reference: {
+                  ...o.reference,
+                  length: saved.length,
+                  width: saved.width,
+                },
+              }
+            : o,
+        ),
+      );
+      return true;
+    } catch (err) {
+      setActionError(errorMessage(err, "Could not save Length / Width"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // The reference was saved in the popup: reload the orders so this order,
   // and every other order with the same reference, picks up its values.
   async function handleReferenceSaved() {
@@ -211,7 +237,7 @@ export default function JobPlans() {
           {orders.length.toLocaleString("en-US")} orders
         </span>
         {!loading && orders.length === 0 && (
-          <Link to={OFFSET}>Upload a sheet on Home</Link>
+          <Link to={basePath()}>Upload a sheet on Home</Link>
         )}
       </div>
 
@@ -244,6 +270,7 @@ export default function JobPlans() {
             onReset={handleReset}
             onNext={handleNext}
             onAddReference={() => setAddingReference(true)}
+            onSaveSize={handleSaveSize}
           />
         ) : (
           <div className="detail-placeholder">
@@ -269,7 +296,7 @@ export default function JobPlans() {
           planned={planned}
           skipped={skipped}
           onStay={() => setComplete(false)}
-          onOpenPlans={() => navigate(`${OFFSET}/job-plans`)}
+          onOpenPlans={() => navigate(`${basePath()}/main-sheet`)}
         />
       )}
     </div>

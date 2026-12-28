@@ -13,6 +13,7 @@ import MainSheet from "./pages/MainSheet";
 import Login from "./pages/Login";
 import References from "./pages/References";
 import JobPlans from "./pages/JobPlans";
+import PflHome from "./pages/PflHome";
 
 const offset = getDepartment("offset");
 const pfl = getDepartment("pfl");
@@ -55,8 +56,11 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Home />} />
+        <Route index element={<PflHome />} />
         <Route path="job-plan" element={<JobPlans />} />
+        <Route path="main-sheet" element={<MainSheet />} />
+        <Route path="daily-job-plan" element={<DailyJobPlan />} />
+        <Route path="references" element={<References />} />
       </Route>
 
       {/* Default route */}

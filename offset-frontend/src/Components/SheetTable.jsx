@@ -8,6 +8,7 @@ import {
 } from "../api/jobs";
 import { errorMessage } from "../utils/errors";
 import { isoToDisplay } from "../utils/dates";
+import { currentSlug } from "../Config/Departments";
 import "./SheetTable.css";
 
 const PAGE_SIZE = 50; // rows shown at a time
@@ -31,6 +32,8 @@ const HIDDEN_COLUMNS = new Set([
   "line_total", // Line Total ($)
   "released_to_planning", // Work Ticket Released to Planning
   "received_by_planning", // Work Ticket Received by Planning
+  "hold_status", // Hold/Unhold
+  "docket_stage", // Docket Stage
 ]);
 
 // "+ Add new work ticket": the form never asks for these columns (the server
@@ -239,14 +242,36 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
     });
 
   // The columns to show = the sheet's columns minus the hidden ones, with
-  // "Plan status" moved to the front so it is the 2nd column (after "No.").
+  // "Plan status" and "Order Place Date" moved to the front.
+  // PFL also shows the reference (the sheet's FG Description), as "References".
+  const isPfl = currentSlug() === "pfl";
   const shown = report
-    ? report.columns.filter((c) => !HIDDEN_COLUMNS.has(c.key))
+    ? report.columns
+        .filter(
+          (c) =>
+            !HIDDEN_COLUMNS.has(c.key) || (isPfl && c.key === "reference_name"),
+        )
+        .map((c) =>
+          isPfl && c.key === "reference_name"
+            ? { ...c, label: "References" }
+            : c,
+        )
     : [];
-  const columns = [
+  // "Plan status" is the 2nd column (after "No."), then "Order Place Date".
+  const ordered = [
     ...shown.filter((c) => c.kind === "status"),
-    ...shown.filter((c) => c.kind !== "status"),
+    ...shown.filter((c) => c.key === "order_place_date"),
+    ...shown.filter((c) => c.kind !== "status" && c.key !== "order_place_date"),
   ];
+  // PFL: Work Ticket No, then References, then Current Stage.
+  const moved = isPfl
+    ? ["reference_name", "current_stage"].flatMap((key) =>
+        ordered.filter((c) => c.key === key),
+      )
+    : [];
+  const columns = ordered
+    .filter((c) => !moved.includes(c))
+    .flatMap((c) => (c.key === "so_number" ? [c, ...moved] : [c]));
 
   // The columns the edit form offers. The status is set by planning, and the
   // work ticket number is the order's identity, so neither can be edited here.
@@ -896,39 +921,21 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
                 <Fragment key={c.key}>
                   <label className="sheet-field">
                     <span>{c.label}</span>
-                    {c.key === "hold_status" ? (
-                      // Hold/Unhold is a drop-down, so it cannot be mistyped.
-                      <select
-                        value={draft[c.key] ?? ""}
-                        onChange={(e) => changeDraft(c.key, e.target.value)}
-                        disabled={saving}
-                      >
-                        <option value=""></option>
-                        <option value="Hold">Hold</option>
-                        <option value="Unhold">Unhold</option>
-                        {/* an older value that is neither: keep it selectable */}
-                        {draft[c.key] &&
-                          !["Hold", "Unhold"].includes(draft[c.key]) && (
-                            <option value={draft[c.key]}>{draft[c.key]}</option>
-                          )}
-                      </select>
-                    ) : (
-                      <input
-                        type={inputType(c.kind)}
-                        step={
-                          c.kind === "money2" ||
-                          c.kind === "money6" ||
-                          c.kind === "percent"
-                            ? "any"
-                            : undefined
-                        }
-                        min={isNumber(c.kind) ? "0" : undefined}
-                        value={draft[c.key] ?? ""}
-                        onChange={(e) => changeDraft(c.key, e.target.value)}
-                        autoFocus={i === 0}
-                        disabled={saving}
-                      />
-                    )}
+                    <input
+                      type={inputType(c.kind)}
+                      step={
+                        c.kind === "money2" ||
+                        c.kind === "money6" ||
+                        c.kind === "percent"
+                          ? "any"
+                          : undefined
+                      }
+                      min={isNumber(c.kind) ? "0" : undefined}
+                      value={draft[c.key] ?? ""}
+                      onChange={(e) => changeDraft(c.key, e.target.value)}
+                      autoFocus={i === 0}
+                      disabled={saving}
+                    />
                     {fieldErrors[c.key] && (
                       <span className="sheet-field-error">
                         {fieldErrors[c.key]}
@@ -1009,43 +1016,26 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
                     {c.label}
                     {ADD_REQUIRED.has(c.key) ? " *" : ""}
                   </span>
-                  {c.key === "hold_status" ? (
-                    <select
-                      value={addDraft[c.key] ?? ""}
-                      onChange={(e) =>
-                        setAddDraft((prev) => ({
-                          ...prev,
-                          [c.key]: e.target.value,
-                        }))
-                      }
-                      disabled={addSaving}
-                    >
-                      <option value=""></option>
-                      <option value="Hold">Hold</option>
-                      <option value="Unhold">Unhold</option>
-                    </select>
-                  ) : (
-                    <input
-                      type={inputType(c.kind)}
-                      step={
-                        c.kind === "money2" ||
-                        c.kind === "money6" ||
-                        c.kind === "percent"
-                          ? "any"
-                          : undefined
-                      }
-                      min={isNumber(c.kind) ? "0" : undefined}
-                      value={addDraft[c.key] ?? ""}
-                      onChange={(e) =>
-                        setAddDraft((prev) => ({
-                          ...prev,
-                          [c.key]: e.target.value,
-                        }))
-                      }
-                      autoFocus={i === 0}
-                      disabled={addSaving}
-                    />
-                  )}
+                  <input
+                    type={inputType(c.kind)}
+                    step={
+                      c.kind === "money2" ||
+                      c.kind === "money6" ||
+                      c.kind === "percent"
+                        ? "any"
+                        : undefined
+                    }
+                    min={isNumber(c.kind) ? "0" : undefined}
+                    value={addDraft[c.key] ?? ""}
+                    onChange={(e) =>
+                      setAddDraft((prev) => ({
+                        ...prev,
+                        [c.key]: e.target.value,
+                      }))
+                    }
+                    autoFocus={i === 0}
+                    disabled={addSaving}
+                  />
                   {addErrors[c.key] && (
                     <span className="sheet-field-error">
                       {addErrors[c.key]}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { updateJob } from "../api/jobs";
+import { currentSlug } from "../Config/Departments";
 import { getMachines } from "../api/references";
 
 /**
@@ -194,6 +195,7 @@ export default function JobEditModal({ job, onClose, onSaved }) {
             { required: true },
             "Must already exist in the Main sheet.",
           )}
+          {currentSlug() !== "pfl" && (
           <Field label="Machine" error={errors.machine}>
             <select value={form.machine} onChange={set("machine")} required>
               <option value="">Select machine</option>
@@ -204,6 +206,7 @@ export default function JobEditModal({ job, onClose, onSaved }) {
               ))}
             </select>
           </Field>
+          )}
           {input("quantity", "Quantity", {
             type: "number",
             min: "1",

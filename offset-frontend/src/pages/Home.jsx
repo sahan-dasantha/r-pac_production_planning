@@ -346,8 +346,7 @@ export default function Home() {
         )
       )}
 
-      {/* ALL the uploaded sheets as one table: every new upload is added at
-          the bottom. Rows stay when a sheet is removed from the dropdown. */}
+      {/* All the uploaded sheets as one table, new rows at the bottom */}
       <SheetTable
         batchId="all"
         refreshKey={tableVersion}

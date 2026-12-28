@@ -5,6 +5,7 @@ import {
   getHistory,
   getMachines,
 } from "../api/references";
+import { currentSlug } from "../Config/Departments";
 
 /**
  * Add or edit one Main sheet reference.
@@ -33,11 +34,14 @@ export default function ReferenceModal({
   onSaved,
 }) {
   const isEdit = Boolean(reference.id);
+  const isPfl = currentSlug() === "pfl"; // only PFL has Length and Width
   const [form, setForm] = useState({
     name: reference.name ?? "",
     ups: reference.ups ?? "",
     colours: reference.colours ?? "",
     sides: reference.sides ?? "",
+    length: reference.length ?? "",
+    width: reference.width ?? "",
     default_machine: isSmMachine(reference.default_machine)
       ? "SM Machine"
       : (reference.default_machine ?? ""),
@@ -99,7 +103,12 @@ export default function ReferenceModal({
       ups: Number(form.ups),
       colours: Number(form.colours),
       sides: Number(form.sides),
+      // Left empty = not known yet, saved as null.
+      length: form.length === "" ? null : Number(form.length),
+      width: form.width === "" ? null : Number(form.width),
     };
+    // PFL: leave the stored machine as it is.
+    if (isPfl) delete payload.default_machine;
     try {
       const saved = isEdit
         ? await updateReference(reference.id, payload)
@@ -172,16 +181,42 @@ export default function ReferenceModal({
           </div>
         </div>
 
-        <label>Machine</label>
-        <select value={form.default_machine} onChange={set("default_machine")}>
-          <option value="">No usual machine</option>
-          {machineOptions.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-        {fieldError("default_machine")}
+        {isPfl && (
+          <div className="row">
+            {["length", "width"].map((f) => (
+              <div key={f}>
+                <label>{f === "length" ? "Length" : "Width"}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={form[f]}
+                  onChange={set(f)}
+                />
+                {fieldError(f)}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* PFL has no Machine box here */}
+        {!isPfl && (
+          <>
+            <label>Machine</label>
+            <select
+              value={form.default_machine}
+              onChange={set("default_machine")}
+            >
+              <option value="">No usual machine</option>
+              {machineOptions.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            {fieldError("default_machine")}
+          </>
+        )}
 
         {isEdit && history.length > 0 && (
           <div className="history">

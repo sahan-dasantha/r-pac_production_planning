@@ -347,15 +347,19 @@ def validate_rows(columns, rows):
 
 def filter_by_department(columns, rows):
     """
-    Keep only the rows of the allowed department (OFFSET).
+    Keep only the rows of the department that is uploading.
     Returns (kept_rows, skipped) where skipped = {department name: row count}.
 
-    A sheet without a Department column cannot be filtered, so all its rows
-    are kept. A row with an empty Department is not OFFSET, so it is left out.
+    Every upload MUST have a Department column: without it there is no way to
+    tell whose sheet it is, so nothing is uploaded. A row with an empty
+    Department belongs to nobody, so it is left out.
     """
     index = columns.get("department")
     if index is None:
-        return rows, {}
+        raise ExcelReadError(
+            f"This sheet has no Department column, so it cannot be checked. "
+            f"Add the column with {current()} in each row. Nothing was uploaded."
+        )
 
     allowed = DEPARTMENT_SPELLINGS[current()]
     kept, skipped = [], {}
@@ -378,7 +382,11 @@ def parse_sales_orders(file):
 
     try:
         no_identifier = False
+        no_department = False
         for ws in wb.worksheets:
+            # Old plans kept in hidden tabs are never uploaded.
+            if ws.sheet_state != "visible":
+                continue
             if hasattr(ws, "reset_dimensions"):
                 ws.reset_dimensions()  # some exports store a wrong sheet size
             columns, header, rows = None, None, []
@@ -398,6 +406,11 @@ def parse_sales_orders(file):
                 no_identifier = True
                 continue
 
+            # Another tab may be the real report: keep looking.
+            if "department" not in columns:
+                no_department = True
+                continue
+
             # Headings we do not use are ignored, but listed so the user knows.
             used = set(columns.values())
             ignored = [clean_name(cell) for i, cell in enumerate(header)
@@ -414,6 +427,11 @@ def parse_sales_orders(file):
                 validate_rows(columns, rows), set(columns), ignored, skipped
             )
 
+        if no_department:
+            raise ExcelReadError(
+                f"No visible sheet has a Department column, so the file cannot be "
+                f"checked. Add the column with {current()} in each row. Nothing was uploaded."
+            )
         if no_identifier:
             raise ExcelReadError(
                 f"The sheet has no '{LABELS[IDENTIFIER]}' column. It is needed to "

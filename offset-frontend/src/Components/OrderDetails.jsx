@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { calculate, isValidUps, MAX_DB_INT } from "../utils/calc";
 import { isoToDisplay } from "../utils/dates";
+import { fromHours, pflTimes, toHours } from "../utils/pfl";
+import { currentSlug } from "../Config/Departments";
 
 // 1563 -> "1,563"   (null/undefined -> "")
 const fmt = (n) =>
@@ -57,7 +59,7 @@ function Tile({ label, value, note, accent, editor }) {
       {editor?.editing ? (
         <input
           className="tile-input"
-          inputMode="numeric"
+          inputMode={editor.decimal ? "decimal" : "numeric"}
           autoComplete="off"
           autoFocus
           aria-label={label}
@@ -109,12 +111,16 @@ export default function OrderDetails({
   onReset,
   onNext,
   onAddReference,
+  onSaveSize,
 }) {
   const ref = order.reference; // null when the reference is not in the Main sheet
+  // PFL shows Length and Width instead of impressions and clicks
+  const isPfl = currentSlug() === "pfl";
 
   // ---------- Form state ----------
   const [machine, setMachine] = useState(
-    order.job?.machine ?? ref?.default_machine ?? "",
+    // PFL has no machine box: keep what was saved, choose nothing new
+    order.job?.machine ?? (currentSlug() === "pfl" ? "" : (ref?.default_machine ?? "")),
   );
   const [upsText, setUpsText] = useState(
     String(order.job?.ups ?? ref?.ups ?? ""),
@@ -132,6 +138,14 @@ export default function OrderDetails({
     sides: false,
   });
   const [attempted, setAttempted] = useState(false); // has Next been clicked?
+  // Length and Width (PFL). The text is only used while a box is open.
+  const [sizeText, setSizeText] = useState({ length: "", width: "" });
+  const [sizeEditing, setSizeEditing] = useState({ length: false, width: false });
+  const [sizeError, setSizeError] = useState("");
+
+  // PFL times typed by the planner, and the box that is open
+  const [overrides, setOverrides] = useState(order.job?.pfl_overrides ?? {});
+  const [open, setOpen] = useState({ key: null, text: "" });
 
   // ---------- Values worked out from the form ----------
   const ups = toNum(upsText);
@@ -142,7 +156,7 @@ export default function OrderDetails({
   const tooLarge = result !== null && result.totalClicks > MAX_DB_INT;
 
   const problems = {};
-  if (!machine) problems.machine = "Select a machine";
+  if (!isPfl && !machine) problems.machine = "Select a machine";
   if (!isValidUps(ups))
     problems.ups = "UPs must be a whole number from 1 to 100,000";
   if (!isCount(colours))
@@ -192,6 +206,83 @@ export default function OrderDetails({
     disabled: !ref || busy,
   });
 
+  // Edit opens the box; Done saves the value to the References tab.
+  async function toggleSize(key) {
+    if (busy) return;
+    if (!sizeEditing[key]) {
+      setSizeText((t) => ({ ...t, [key]: String(ref[key] ?? "") }));
+      setSizeEditing((e) => ({ ...e, [key]: true }));
+      return;
+    }
+    const text = sizeText[key];
+    const value = text === "" ? null : Number(text); // empty = clear it
+    if (Number.isNaN(value)) {
+      setSizeError("Length and Width must be numbers");
+      return;
+    }
+    setSizeError("");
+    if (value !== (ref[key] ?? null) && !(await onSaveSize({ [key]: value })))
+      return; // not saved: keep the box open
+    setSizeEditing((e) => ({ ...e, [key]: false }));
+  }
+
+  const sizeEditor = (key) => ({
+    editing: sizeEditing[key],
+    decimal: true,
+    text: sizeText[key],
+    onChange: (v) =>
+      setSizeText((t) => ({
+        ...t,
+        [key]: v.replace(/[^\d.]/g, "").slice(0, 10),
+      })),
+    onToggle: () => toggleSize(key),
+    disabled: !ref || busy,
+  });
+
+  // ---------- PFL job times ----------
+  const times = isPfl
+    ? pflTimes(order.quantity, ref?.length, order.noc, overrides)
+    : null;
+
+  // The props of one time tile. Typing replaces the formula (and updates the
+  // tiles after it at once); clearing the box goes back to the formula.
+  const timeTile = (key, step, isHours = false) => {
+    const show = (v) => (isHours ? toHours(v) : fmt(v));
+    const editing = open.key === key;
+    return {
+      value: show(step.value),
+      note: step.edited ? `Edited (formula: ${show(step.formula) || "-"})` : null,
+      editor: {
+        editing,
+        decimal: true,
+        text: open.text,
+        disabled: !ref || busy,
+        onToggle: () =>
+          setOpen(
+            editing
+              ? { key: null, text: "" }
+              : {
+                  key,
+                  text: isHours
+                    ? toHours(step.value)
+                    : String(step.value == null ? "" : +step.value.toFixed(2)),
+                },
+          ),
+        onChange: (v) => {
+          const text = v.replace(isHours ? /[^\d.:]/g : /[^\d.]/g, "").slice(0, 10);
+          setOpen({ key, text });
+          const number = isHours ? fromHours(text) : text === "" ? NaN : Number(text);
+          setOverrides((o) => {
+            const next = { ...o };
+            if (text === "") delete next[key];
+            else if (Number.isFinite(number)) next[key] = number;
+            return next;
+          });
+        },
+      },
+    };
+  };
+
   // ---------- The status line next to the buttons ----------
   let statusText;
   let statusTone; // "idle" (grey dot), "ready" (green dot), "warn" (red dot)
@@ -199,7 +290,9 @@ export default function OrderDetails({
     statusText = "Add this reference to the Database";
     statusTone = "warn";
   } else if (Object.keys(problems).length > 0) {
-    statusText = "Choose a machine and check the UPs, colours and sides";
+    statusText = isPfl
+      ? "Check the UPs, colours and sides"
+      : "Choose a machine and check the UPs, colours and sides";
     statusTone = "idle";
   } else if (order.status === "planned") {
     statusText = "Already planned. Next saves any change";
@@ -214,7 +307,18 @@ export default function OrderDetails({
     if (busy || !ref) return;
     setAttempted(true);
     if (Object.keys(problems).length > 0) return; // show the errors
-    onNext({ machine, ups, colours, sides });
+    if (sizeEditing.length || sizeEditing.width) {
+      setSizeError("Click Done to save Length and Width first");
+      return;
+    }
+    setSizeError("");
+    onNext({
+      machine,
+      ups,
+      colours,
+      sides,
+      ...(isPfl && { pfl_overrides: overrides }),
+    });
   }
 
   return (
@@ -260,72 +364,74 @@ export default function OrderDetails({
       )}
 
       {/* ----- What the planner chooses ----- */}
-      <div className="plan-fields">
-        <div>
-          <label htmlFor="plan-machine">Machine</label>
-          <select
-            id="plan-machine"
-            value={machine}
-            onChange={(e) => setMachine(e.target.value)}
-            disabled={!ref}
-          >
-            <option value="">Select machine</option>
-            {machineOptions.map((o) => (
-              <option key={o.label} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+      {!isPfl && (
+        <div className="plan-fields">
+          <div>
+            <label htmlFor="plan-machine">Machine</label>
+            <select
+              id="plan-machine"
+              value={machine}
+              onChange={(e) => setMachine(e.target.value)}
+              disabled={!ref}
+            >
+              <option value="">Select machine</option>
+              {machineOptions.map((o) => (
+                <option key={o.label} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
 
-          {/* Secondary selector for SM machines as radio buttons */}
-          {isSm(machine) && (
-            <div style={{ marginTop: "12px" }}>
-              <label>SM Machine Type</label>
-              <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
-                {smMachines.map((m) => (
-                  <label
-                    key={m}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap", // <--- Added to prevent wrapping
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="sm-variant"
-                      value={m}
-                      checked={machine === m}
-                      onChange={(e) => setMachine(e.target.value)}
-                      disabled={!ref}
-                    />
-                    {m}
-                  </label>
-                ))}
+            {/* Secondary selector for SM machines as radio buttons */}
+            {isSm(machine) && (
+              <div style={{ marginTop: "12px" }}>
+                <label>SM Machine Type</label>
+                <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
+                  {smMachines.map((m) => (
+                    <label
+                      key={m}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap", // <--- Added to prevent wrapping
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="sm-variant"
+                        value={m}
+                        checked={machine === m}
+                        onChange={(e) => setMachine(e.target.value)}
+                        disabled={!ref}
+                      />
+                      {m}
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* The machine of the References tab, and whether it was changed here */}
-          {usual && sameAsUsual && (
-            <div className="hint">Usual machine for this reference</div>
-          )}
-          {usual && machine && !sameAsUsual && (
-            <div className="hint">
-              Edited (usual machine for this reference: {machineLabel(usual)})
-            </div>
-          )}
-          {showMachine && <div className="field-error">{showMachine}</div>}
+            {/* The machine of the References tab, and whether it was changed here */}
+            {usual && sameAsUsual && (
+              <div className="hint">Usual machine for this reference</div>
+            )}
+            {usual && machine && !sameAsUsual && (
+              <div className="hint">
+                Edited (usual machine for this reference: {machineLabel(usual)})
+              </div>
+            )}
+            {showMachine && <div className="field-error">{showMachine}</div>}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ----- Breakdown: updates as the values change ----- */}
       <section className="breakdown" aria-label="Job breakdown">
         <div className="breakdown-head">
           <h3>Job breakdown</h3>
-          <span className="pill">Auto computed</span>
+          {!isPfl && <span className="pill">Auto computed</span>}
         </div>
         <div className="tiles">
           <Tile
@@ -359,23 +465,98 @@ export default function OrderDetails({
             editor={editor("sides", sidesText, setSidesText)}
           />
         </div>
-        <div className="tiles results">
-          <Tile
-            label="Impressions"
-            value={fmt(result?.impressions)}
-            note="Quantity ÷ UPs, rounded"
-          />
-          <Tile
-            label="Total impressions"
-            value={fmt(result?.totalImpressions)}
-            note="Impressions × sides"
-          />
-          <Tile
-            label="Total clicks"
-            value={fmt(result?.totalClicks)}
-            note="Total impressions × colours"
-          />
-        </div>
+        {isPfl ? (
+          <div className="tiles results">
+            <Tile
+              label="Length"
+              value={fmt(ref?.length)}
+              note="Saved to the References tab"
+              editor={sizeEditor("length")}
+            />
+            <Tile
+              label="Width"
+              value={fmt(ref?.width)}
+              note="Saved to the References tab"
+              editor={sizeEditor("width")}
+            />
+          </div>
+        ) : (
+          <div className="tiles results">
+            <Tile
+              label="Impressions"
+              value={fmt(result?.impressions)}
+              note="Quantity ÷ UPs, rounded"
+            />
+            <Tile
+              label="Total impressions"
+              value={fmt(result?.totalImpressions)}
+              note="Impressions × sides"
+            />
+            <Tile
+              label="Total clicks"
+              value={fmt(result?.totalClicks)}
+              note="Total impressions × colours"
+            />
+          </div>
+        )}
+        {isPfl && (
+          <div className="tiles results">
+            <Tile
+              label="No of Material"
+              {...timeTile("material", times.material)}
+              note={
+                times.material.edited
+                  ? timeTile("material", times.material).note
+                  : "Quantity × Length ÷ 1000"
+              }
+            />
+            <Tile
+              label="Time for order (min)"
+              {...timeTile("order_minutes", times.orderTime)}
+              note={
+                times.orderTime.edited
+                  ? timeTile("order_minutes", times.orderTime).note
+                  : "No of Material × 60 ÷ 1000"
+              }
+            />
+            <Tile
+              label="Changes time (min)"
+              {...timeTile("change_minutes", times.changeTime)}
+              note={
+                times.changeTime.edited
+                  ? timeTile("change_minutes", times.changeTime).note
+                  : "Number of changes × 5"
+              }
+            />
+            <Tile
+              label="Make ready (min)"
+              {...timeTile("make_ready", times.makeReady)}
+              note={
+                times.makeReady.edited
+                  ? timeTile("make_ready", times.makeReady).note
+                  : "Constant 10"
+              }
+            />
+            <Tile
+              label="Minutes for full job"
+              {...timeTile("job_minutes", times.jobTime)}
+              note={
+                times.jobTime.edited
+                  ? timeTile("job_minutes", times.jobTime).note
+                  : "Order + changes + make ready"
+              }
+            />
+            <Tile
+              label="Hours for total job"
+              {...timeTile("job_hours", times.jobHours, true)}
+              note={
+                times.jobHours.edited
+                  ? timeTile("job_hours", times.jobHours, true).note
+                  : "Hours : minutes"
+              }
+            />
+          </div>
+        )}
       </section>
 
       {/* ----- Errors for the editable tiles ----- */}
@@ -388,6 +569,8 @@ export default function OrderDetails({
               </div>
             ),
         )}
+
+      {sizeError && <div className="field-error">{sizeError}</div>}
 
       {error && (
         <div className="error detail-error" role="alert">

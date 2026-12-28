@@ -30,8 +30,9 @@ from .serializers import (
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # reject files over 10 MB
-TRACKED = ["ups", "colours", "sides", "default_machine"]
-TRACKED_JOB_FIELDS = ["machine", "ups", "colours", "sides", "total_clicks"]
+TRACKED = ["ups", "colours", "sides", "length", "width", "default_machine"]
+TRACKED_JOB_FIELDS = ["machine", "ups", "colours", "sides", "total_clicks",
+                      "pfl_overrides"]
 
 # NEW: every sheet column that is stored on an order (all of them except the
 # work ticket number, which is the order's identity). Which of these an upload
@@ -69,6 +70,7 @@ def job_snapshot(job):
         "impressions": job.impressions,
         "total_impressions": job.total_impressions,
         "total_clicks": job.total_clicks,
+        "pfl_overrides": job.pfl_overrides,
         "saved_by": job.created_by.username if job.created_by else None,
         "saved_at": job.created_at.isoformat(),
     }
@@ -438,17 +440,20 @@ class SalesOrderViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         colours = form.validated_data.get("colours", ref.colours)
         sides = form.validated_data.get("sides", ref.sides)
         check_overflow(order.quantity, ups, sides, colours)
+        # Only changed when the page sends them (PFL).
+        extra = {k: v for k, v in form.validated_data.items() if k == "pfl_overrides"}
 
         with transaction.atomic():
             job = Job.objects.filter(sales_order=order).select_related("sales_order").first()
             if job is None:
                 Job.objects.create(sales_order=order, reference=ref, machine=machine,
                                    ups=ups, colours=colours, sides=sides,
-                                   created_by=request.user)
+                                   created_by=request.user, **extra)
             else:  # re-planning (the planner used Previous or clicked the SO)
                 old = {f: str(getattr(job, f)) for f in TRACKED_JOB_FIELDS}
                 job.reference, job.machine, job.ups = ref, machine, ups
                 job.colours, job.sides = colours, sides
+                job.pfl_overrides = extra.get("pfl_overrides", job.pfl_overrides)
                 job.reference_name = ref.name  # pick up any Main sheet name change
                 job.quantity = order.quantity
                 job.save()  # recalculates impressions, total impressions, total clicks
@@ -588,6 +593,7 @@ class JobViewSet(
                 job = Job.objects.create(
                     sales_order=order, reference=ref, machine=d["machine"], ups=d["ups"],
                     colours=d["colours"], sides=d["sides"],
+                    pfl_overrides=d.get("pfl_overrides", {}),
                     created_by=owner or request.user,
                 )
                 saved_at = parse_datetime(d["saved_at"]) if d.get("saved_at") else None

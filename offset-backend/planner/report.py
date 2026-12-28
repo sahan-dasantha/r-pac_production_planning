@@ -21,7 +21,9 @@ from .departments import current
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .excel import COMPULSORY_CELLS, IDENTIFIER, SHEET_COLUMNS, convert_cell, normalize_name
+from .excel import (
+    COMPULSORY_CELLS, IDENTIFIER, SHEET_COLUMNS, SheetColumn, convert_cell, normalize_name,
+)
 from .models import BatchOrder, SalesOrder, UploadBatch
 from .views import backfill_entries, reference_lookup, remove_job
 
@@ -32,6 +34,10 @@ ZERO_MEANS_MISSING = {"noc", "quantity", "value"}
 # The columns a planner may edit in the table. Every sheet column except
 # the work ticket number: that is the order's identity and cannot change.
 EDITABLE = {c.key: c for c in SHEET_COLUMNS if c.key != IDENTIFIER}
+
+# PFL only: typed in the Edit form. It is not read from Excel, so an upload
+# never changes it.
+TOTAL_QUANTITY = SheetColumn("total_quantity", "Total Quantity", "int", None, set(), False)
 
 # NEW: these columns are ALWAYS in the table, even when the uploaded sheet had no
 # such heading (they are empty then), so the planner can type the values in.
@@ -72,9 +78,14 @@ def make_row(order, position, refs):
     }
     for column in SHEET_COLUMNS:
         row[column.key] = plain(getattr(order, column.key))
+    # Order Place Date IS the Work Ticket Date (older sheets without a Work
+    # Ticket Date keep their own Order Place Date).
+    row["order_place_date"] = plain(order.work_ticket_date or order.order_place_date)
     # NEW: Balance is calculated (Quantity - FG), the same as on the Job plans tab.
     # Empty when FG is unknown.
     row["balance"] = None if order.fg is None else order.quantity - order.fg
+    if current() == "PFL":
+        row["total_quantity"] = order.total_quantity
     return row
 
 
@@ -95,9 +106,14 @@ def table_columns(rows):
     # Balance is not stored: it is calculated, so it cannot be edited.
     by_key["balance"] = {"key": "balance", "label": "Balance", "kind": "int", "readonly": True}
 
-    keys = []
+    if current() == "PFL":  # between Quantity and FG
+        c = TOTAL_QUANTITY
+        by_key[c.key] = {"key": c.key, "label": c.label, "kind": c.kind}
+        after["quantity"] = [c.key] + after["quantity"]
+
+    keys = ["order_place_date"]  # always shown, even when it is still empty
     for c in SHEET_COLUMNS:
-        if c.key in ALWAYS_SHOW:
+        if c.key in ALWAYS_SHOW or c.key == "order_place_date":
             continue  # placed below, next to its neighbours
         if has_data(c.key, rows):
             keys.append(c.key)
@@ -134,6 +150,14 @@ def remove_from_sheet(entry, batch_id):
     return False
 
 
+def same_date(clean):
+    """A typed Order Place Date is stored as the Work Ticket Date too (they are one date)."""
+    if "order_place_date" in clean and (clean["order_place_date"] or "work_ticket_date" not in clean):
+        clean["work_ticket_date"] = clean["order_place_date"]
+    elif "work_ticket_date" in clean:
+        clean["order_place_date"] = clean["work_ticket_date"]
+
+
 def edit_order(request, order, position):
     """
     Save the changed columns of ONE order and return its new table row.
@@ -146,6 +170,8 @@ def edit_order(request, order, position):
     clean, errors = {}, {}
     for key, raw in data.items():
         column = EDITABLE.get(key)
+        if key == TOTAL_QUANTITY.key and current() == "PFL":
+            column = TOTAL_QUANTITY
         if column is None:
             continue  # not an editable column (id, status, ...): ignored
         value, problem = convert_cell(column, raw)
@@ -164,6 +190,8 @@ def edit_order(request, order, position):
         return Response(
             {"detail": "Some values are not valid.", "errors": errors}, status=400
         )
+
+    same_date(clean)
 
     job = getattr(order, "job", None)
     quantity_changed = bool(
@@ -386,6 +414,8 @@ class AddWorkTicketView(APIView):
                 errors["hold_status"] = "Hold/Unhold must be empty, Hold or Unhold"
             else:
                 clean["hold_status"] = hold
+
+        same_date(clean)
 
         so_number = clean.get(IDENTIFIER)
         if so_number and SalesOrder.objects.filter(so_number__iexact=so_number).exists():

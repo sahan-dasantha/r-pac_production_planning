@@ -38,6 +38,8 @@ class Reference(models.Model):
     ups = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     colours = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
     sides = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    length = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0)])  # PFL only
+    width = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0)])  # PFL only
     default_machine = models.CharField(max_length=50, blank=True, choices=MACHINE_CHOICES)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
@@ -146,6 +148,7 @@ class SalesOrder(models.Model):
     value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     docket_stage = models.CharField(max_length=100, blank=True, default="")
     hold_status = models.CharField(max_length=100, blank=True, default="")  # "Hold" / "Unhold"
+    total_quantity = models.PositiveIntegerField(null=True, blank=True)  # PFL only, typed on Home
     fg = models.PositiveIntegerField(null=True, blank=True)  # finished goods quantity; null = unknown
 
     status = models.CharField(max_length=10, choices=STATUSES, default=PENDING, db_index=True)
@@ -202,6 +205,9 @@ class Job(models.Model):
     quantity = models.PositiveIntegerField()
     colours = models.PositiveSmallIntegerField()
     sides = models.PositiveSmallIntegerField()
+
+    # PFL: times the planner typed in place of the formulas, e.g. {"make_ready": 15}
+    pfl_overrides = models.JSONField(default=dict, blank=True)
 
     # Calculated (whole numbers)
     impressions = models.PositiveIntegerField(editable=False)
