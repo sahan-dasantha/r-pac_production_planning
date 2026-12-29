@@ -120,7 +120,8 @@ export default function OrderDetails({
   // ---------- Form state ----------
   const [machine, setMachine] = useState(
     // PFL has no machine box: keep what was saved, choose nothing new
-    order.job?.machine ?? (currentSlug() === "pfl" ? "" : (ref?.default_machine ?? "")),
+    order.job?.machine ??
+      (currentSlug() === "pfl" ? "" : (ref?.default_machine ?? "")),
   );
   const [upsText, setUpsText] = useState(
     String(order.job?.ups ?? ref?.ups ?? ""),
@@ -140,7 +141,10 @@ export default function OrderDetails({
   const [attempted, setAttempted] = useState(false); // has Next been clicked?
   // Length and Width (PFL). The text is only used while a box is open.
   const [sizeText, setSizeText] = useState({ length: "", width: "" });
-  const [sizeEditing, setSizeEditing] = useState({ length: false, width: false });
+  const [sizeEditing, setSizeEditing] = useState({
+    length: false,
+    width: false,
+  });
   const [sizeError, setSizeError] = useState("");
 
   // PFL times typed by the planner, and the box that is open
@@ -251,7 +255,9 @@ export default function OrderDetails({
     const editing = open.key === key;
     return {
       value: show(step.value),
-      note: step.edited ? `Edited (formula: ${show(step.formula) || "-"})` : null,
+      note: step.edited
+        ? `Edited (formula: ${show(step.formula) || "-"})`
+        : null,
       editor: {
         editing,
         decimal: true,
@@ -269,9 +275,15 @@ export default function OrderDetails({
                 },
           ),
         onChange: (v) => {
-          const text = v.replace(isHours ? /[^\d.:]/g : /[^\d.]/g, "").slice(0, 10);
+          const text = v
+            .replace(isHours ? /[^\d.:]/g : /[^\d.]/g, "")
+            .slice(0, 10);
           setOpen({ key, text });
-          const number = isHours ? fromHours(text) : text === "" ? NaN : Number(text);
+          const number = isHours
+            ? fromHours(text)
+            : text === ""
+              ? NaN
+              : Number(text);
           setOverrides((o) => {
             const next = { ...o };
             if (text === "") delete next[key];

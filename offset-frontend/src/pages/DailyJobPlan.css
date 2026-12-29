@@ -105,3 +105,29 @@
   z-index: 1;
   background: var(--surface, #1c1a15);
 }
+
+/* Edit / Delete stay visible on the right while the table scrolls sideways. */
+.files-jobs .files-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface, #1c1a15);
+}
+.files-jobs thead th.files-actions {
+  z-index: 2;
+}
+.files-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The edit and delete popups sit above the View popup. */
+.files-over .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}

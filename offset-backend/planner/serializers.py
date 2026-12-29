@@ -169,6 +169,10 @@ class JobSerializer(serializers.ModelSerializer):
     length = serializers.FloatField(source="reference.length", read_only=True, allow_null=True)
     width = serializers.FloatField(source="reference.width", read_only=True, allow_null=True)
 
+    # PFL: the times typed by the planner (the Daily Job Plan edit form)
+    pfl_overrides = serializers.DictField(
+        child=serializers.FloatField(min_value=0, max_value=1e9), required=False)
+
     # ---- the plan's own details (editable) ----
     reference_name = serializers.CharField(max_length=255)
     quantity = serializers.IntegerField(min_value=1, max_value=MAX_DB_INT)
@@ -187,11 +191,15 @@ class JobSerializer(serializers.ModelSerializer):
                   "length", "width", "pfl_overrides",
                   "created_by", "created_at", "updated_at"]
         read_only_fields = ["impressions", "total_impressions", "total_clicks",
-                            "pfl_overrides", "created_at", "updated_at"]
+                            "created_at", "updated_at"]
 
     def get_balance(self, obj):
         fg = obj.sales_order.fg
         return None if fg is None else obj.quantity - fg
+
+    def validate_pfl_overrides(self, value):
+        # the same check as when planning (PlanSerializer, further down)
+        return PlanSerializer().validate_pfl_overrides(value)
 
     def validate_so_number(self, value):
         value = " ".join(value.split())

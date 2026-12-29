@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/auth";
 import * as jobsApi from "../api/jobs";
+import JobEditModal from "../Components/JobEditModal";
+import PflJobEditModal from "../Components/PflJobEditModal";
+import ConfirmDeleteDialog from "../Components/ConfirmDeleteDialog";
+import { errorMessage } from "../utils/errors";
 import { isoToDisplay } from "../utils/dates";
+import { currentSlug } from "../Config/Departments";
+import { PFL_COLUMNS } from "../utils/pflColumns";
 import "./DailyJobPlan.css";
 
 // ---------------------------------------------------------------------
@@ -87,6 +93,7 @@ const plannedDateOf = (o) =>
 // ---------------------------------------------------------------------
 // The columns of the View popup (and of the downloaded file).
 // Same columns, same order as the Main Sheet table.
+// PFL has its own list (utils/pflColumns.js); this one is for OFFSET.
 //   get  -> the raw value of the job
 //   show -> how it looks in the popup (optional)
 //   num  -> right-aligned number column
@@ -272,6 +279,10 @@ function saveBlob(blob, filename) {
  * Search by date, view the jobs of a day, or download the file.
  */
 export default function Files() {
+  const columns = currentSlug() === "pfl" ? PFL_COLUMNS : COLUMNS;
+  // PFL edits only what the table shows
+  const EditModal = currentSlug() === "pfl" ? PflJobEditModal : JobEditModal;
+
   const [days, setDays] = useState([]);
   const [allOrders, setAllOrders] = useState([]);
   const [workingEndpoint, setWorkingEndpoint] = useState(null);
@@ -287,6 +298,90 @@ export default function Files() {
   const [viewLoading, setViewLoading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [downloadingDate, setDownloadingDate] = useState(null);
+
+  // ---------- Edit / delete one row of the popup ----------
+  const [editing, setEditing] = useState(null); // the job open in the edit form
+  const [deleting, setDeleting] = useState(null); // the job waiting for "Delete?"
+  const [busy, setBusy] = useState(false); // deleting or restoring
+  const [deleteError, setDeleteError] = useState("");
+  const [undo, setUndo] = useState(null); // id of the job just deleted
+  const [notice, setNotice] = useState("");
+  const [rowError, setRowError] = useState("");
+
+  // Change the job list everywhere it is held: popup, date table and cache
+  function changeJobs(change) {
+    setAllOrders((list) => change(list));
+    setViewing((v) => v && { ...v, jobs: change(v.jobs) });
+    setDays((list) =>
+      list
+        .map((d) => {
+          const before = d.jobs ?? [];
+          const jobs = change(before);
+          return { ...d, jobs, count: d.count - (before.length - jobs.length) };
+        })
+        .filter((d) => d.count > 0),
+    );
+  }
+
+  function handleEdited(saved) {
+    changeJobs((list) => list.map((j) => (j.id === saved.id ? saved : j)));
+    setEditing(null);
+    setRowError("");
+    setNotice("Job plan updated.");
+  }
+
+  async function confirmDelete() {
+    const { id } = deleting;
+    setBusy(true);
+    setDeleteError("");
+    try {
+      await jobsApi.deleteJob(id);
+    } catch (err) {
+      // 404 = already deleted by someone else: the goal is reached anyway
+      if (err.response?.status !== 404) {
+        setDeleteError(errorMessage(err, "Could not delete the job plan"));
+        setBusy(false);
+        return;
+      }
+    }
+    changeJobs((list) => list.filter((j) => j.id !== id));
+    setBusy(false);
+    setDeleting(null);
+    setRowError("");
+    setNotice("Job plan deleted. The order is pending again.");
+    setUndo(id);
+  }
+
+  async function handleUndo() {
+    setBusy(true);
+    setRowError("");
+    try {
+      const res = await jobsApi.restoreJobs([undo]);
+      setUndo(null);
+      if (res.skipped.length > 0) {
+        setNotice("");
+        setRowError(`Could not restore: ${res.skipped[0].reason}`);
+        return;
+      }
+      // the restored plan has a new id, so load the plans again
+      const orders = await loadAllJobPlans(() => false);
+      const grouped = groupOrdersByDate(orders);
+      setAllOrders(orders);
+      setDays(grouped);
+      setViewing(
+        (v) =>
+          v && {
+            ...v,
+            jobs: grouped.find((d) => d.date === toIsoDate(v.date))?.jobs ?? [],
+          },
+      );
+      setNotice("Job plan restored.");
+    } catch (err) {
+      setRowError(errorMessage(err, "Could not restore the job plan"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // ---------- Load planned days ----------
   useEffect(() => {
@@ -465,6 +560,9 @@ export default function Files() {
 
   // ---------- View one day ----------
   async function handleView(day) {
+    setUndo(null);
+    setNotice("");
+    setRowError("");
     setViewing({ date: day.date, jobs: day.jobs ?? [] });
     if (day.jobs && day.jobs.length > 0) return;
 
@@ -493,9 +591,9 @@ export default function Files() {
       if (!jobs.length) jobs = await fetchJobsForDate(dateValue);
 
       if (jobs.length > 0) {
-        const headers = COLUMNS.map((c) => c.label);
+        const headers = columns.map((c) => c.label);
         const rows = jobs.map((j) =>
-          COLUMNS.map((c) => {
+          columns.map((c) => {
             const raw = c.get(j);
             return c.csv ? c.csv(raw) : (raw ?? "");
           }),
@@ -658,37 +756,56 @@ export default function Files() {
             <h2>{formatLongDate(viewing.date)}</h2>
             <p className="page-sub">{plural(viewing.jobs.length, "job")}</p>
 
+            {notice && (
+              <div className="flash files-notice" role="status">
+                <span>{notice}</span>
+                {undo !== null && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={handleUndo}
+                    disabled={busy}
+                  >
+                    {busy ? "Restoring..." : "Undo"}
+                  </button>
+                )}
+              </div>
+            )}
+            {rowError && <div className="error">{rowError}</div>}
+
             {/* This box scrolls left/right and up/down; the table inside is wider than the popup */}
             <div className="table-scroll">
               <table className="files-jobs">
                 <thead>
                   <tr>
-                    {COLUMNS.map((c) => (
+                    {columns.map((c) => (
                       <th key={c.label} className={c.num ? "num" : undefined}>
                         {c.label}
                       </th>
                     ))}
+                    <th className="files-actions">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {viewLoading ? (
                     <tr>
-                      <td colSpan={COLUMNS.length} className="empty">
+                      <td colSpan={columns.length + 1} className="empty">
                         Loading...
                       </td>
                     </tr>
                   ) : viewing.jobs.length === 0 ? (
                     <tr>
-                      <td colSpan={COLUMNS.length} className="empty">
+                      <td colSpan={columns.length + 1} className="empty">
                         No jobs for this date.
                       </td>
                     </tr>
                   ) : (
                     viewing.jobs.map((j, i) => (
                       <tr key={j.id ?? i}>
-                        {COLUMNS.map((c) => (
+                        {columns.map((c) => (
                           <td
                             key={c.label}
+                            title={c.title?.(j)}
                             className={
                               [c.num ? "num" : "", c.ref ? "ref" : ""]
                                 .join(" ")
@@ -698,6 +815,27 @@ export default function Files() {
                             {cellText(c, j)}
                           </td>
                         ))}
+                        <td className="files-actions row-actions">
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => setEditing(j)}
+                            disabled={busy || j.id === undefined}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary danger-text"
+                            onClick={() => {
+                              setDeleteError("");
+                              setDeleting(j);
+                            }}
+                            disabled={busy || j.id === undefined}
+                          >
+                            Delete
+                          </button>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -717,6 +855,31 @@ export default function Files() {
           </div>
         </div>
       )}
+
+      {/* Edit and Delete popups: they open on top of the View popup */}
+      <div className="files-over">
+        {editing && (
+          <EditModal
+            job={editing}
+            onClose={() => setEditing(null)}
+            onSaved={handleEdited}
+          />
+        )}
+        {deleting && (
+          <ConfirmDeleteDialog
+            title="Delete this job plan?"
+            note="It is removed from the Daily Job Plan and the Main Sheet. The order becomes pending again, so it can be planned again."
+            busy={busy}
+            error={deleteError}
+            onCancel={() => setDeleting(null)}
+            onConfirm={confirmDelete}
+          >
+            <span className="saved-ref">{deleting.so_number}</span>
+            <br />
+            {deleting.reference_name}
+          </ConfirmDeleteDialog>
+        )}
+      </div>
     </>
   );
 }

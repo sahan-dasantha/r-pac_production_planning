@@ -9,6 +9,7 @@ import {
 import { errorMessage } from "../utils/errors";
 import { isoToDisplay } from "../utils/dates";
 import { currentSlug } from "../Config/Departments";
+import OrderTypeSelect from "./OrderTypeSelect";
 import "./SheetTable.css";
 
 const PAGE_SIZE = 50; // rows shown at a time
@@ -242,7 +243,7 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
     });
 
   // The columns to show = the sheet's columns minus the hidden ones, with
-  // "Plan status" and "Order Place Date" moved to the front.
+  // "Plan status" and "Work Ticket Date" moved to the front.
   // PFL also shows the reference (the sheet's FG Description), as "References".
   const isPfl = currentSlug() === "pfl";
   const shown = report
@@ -257,11 +258,11 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
             : c,
         )
     : [];
-  // "Plan status" is the 2nd column (after "No."), then "Order Place Date".
+  // "Plan status" is the 2nd column (after "No."), then "Work Ticket Date".
   const ordered = [
     ...shown.filter((c) => c.kind === "status"),
-    ...shown.filter((c) => c.key === "order_place_date"),
-    ...shown.filter((c) => c.kind !== "status" && c.key !== "order_place_date"),
+    ...shown.filter((c) => c.key === "work_ticket_date"),
+    ...shown.filter((c) => c.kind !== "status" && c.key !== "work_ticket_date"),
   ];
   // PFL: Work Ticket No, then References, then Current Stage.
   const moved = isPfl
@@ -921,21 +922,31 @@ export default function SheetTable({ batchId, onChanged, refreshKey = 0 }) {
                 <Fragment key={c.key}>
                   <label className="sheet-field">
                     <span>{c.label}</span>
-                    <input
-                      type={inputType(c.kind)}
-                      step={
-                        c.kind === "money2" ||
-                        c.kind === "money6" ||
-                        c.kind === "percent"
-                          ? "any"
-                          : undefined
-                      }
-                      min={isNumber(c.kind) ? "0" : undefined}
-                      value={draft[c.key] ?? ""}
-                      onChange={(e) => changeDraft(c.key, e.target.value)}
-                      autoFocus={i === 0}
-                      disabled={saving}
-                    />
+                    {isPfl && c.key === "order_type" ? (
+                      <OrderTypeSelect
+                        original={editRow.order_type ?? ""}
+                        value={draft[c.key] ?? ""}
+                        onChange={(e) => changeDraft(c.key, e.target.value)}
+                        autoFocus={i === 0}
+                        disabled={saving}
+                      />
+                    ) : (
+                      <input
+                        type={inputType(c.kind)}
+                        step={
+                          c.kind === "money2" ||
+                          c.kind === "money6" ||
+                          c.kind === "percent"
+                            ? "any"
+                            : undefined
+                        }
+                        min={isNumber(c.kind) ? "0" : undefined}
+                        value={draft[c.key] ?? ""}
+                        onChange={(e) => changeDraft(c.key, e.target.value)}
+                        autoFocus={i === 0}
+                        disabled={saving}
+                      />
+                    )}
                     {fieldErrors[c.key] && (
                       <span className="sheet-field-error">
                         {fieldErrors[c.key]}

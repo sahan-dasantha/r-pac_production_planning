@@ -87,6 +87,7 @@ def edit_snapshot(job):
         "reference_name": job.reference_name, "quantity": job.quantity,
         "machine": job.machine, "ups": job.ups, "colours": job.colours,
         "sides": job.sides, "total_clicks": job.total_clicks,
+        "pfl_overrides": job.pfl_overrides,
     }
     return {k: str(x) for k, x in values.items()}
 

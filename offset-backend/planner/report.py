@@ -78,9 +78,6 @@ def make_row(order, position, refs):
     }
     for column in SHEET_COLUMNS:
         row[column.key] = plain(getattr(order, column.key))
-    # Order Place Date IS the Work Ticket Date (older sheets without a Work
-    # Ticket Date keep their own Order Place Date).
-    row["order_place_date"] = plain(order.work_ticket_date or order.order_place_date)
     # NEW: Balance is calculated (Quantity - FG), the same as on the Job plans tab.
     # Empty when FG is unknown.
     row["balance"] = None if order.fg is None else order.quantity - order.fg
@@ -111,11 +108,14 @@ def table_columns(rows):
         by_key[c.key] = {"key": c.key, "label": c.label, "kind": c.kind}
         after["quantity"] = [c.key] + after["quantity"]
 
-    keys = ["order_place_date"]  # always shown, even when it is still empty
+    # One date column only: the Work Ticket Date, which the Job plans tab shows as
+    # "Order place date". The old Order Place Date column is not displayed.
+    keys = ["work_ticket_date"]  # always shown, even when it is still empty
     for c in SHEET_COLUMNS:
-        if c.key in ALWAYS_SHOW or c.key == "order_place_date":
+        if c.key in ALWAYS_SHOW or c.key in ("order_place_date", "work_ticket_date"):
             continue  # placed below, next to its neighbours
-        if has_data(c.key, rows):
+        # PFL picks the order type from a list, so that column is always there
+        if has_data(c.key, rows) or (c.key == "order_type" and current() == "PFL"):
             keys.append(c.key)
         keys += after.get(c.key, [])
     keys += at_end
@@ -369,6 +369,7 @@ class AllSheetsReportView(APIView):
             # every column of the Planning Report, for the "Add new work ticket" form
             "all_columns": [
                 {"key": c.key, "label": c.label, "kind": c.kind} for c in SHEET_COLUMNS
+                if c.key != "order_place_date"  # the Work Ticket Date is asked for
             ],
             "rows": rows,
         })

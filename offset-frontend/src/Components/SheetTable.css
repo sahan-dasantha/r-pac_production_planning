@@ -362,7 +362,8 @@
   color: var(--muted);
   font-weight: 600;
 }
-.sheet-field input {
+.sheet-field input,
+.sheet-field select {
   width: 100%;
   box-sizing: border-box;
 }
