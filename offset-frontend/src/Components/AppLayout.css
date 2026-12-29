@@ -1,0 +1,74 @@
+/* Side panel on the left, page on the right. */
+.layout-body {
+  display: flex;
+  align-items: stretch;
+  min-height: calc(100vh - 64px); /* 64px is roughly the header height */
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 200px;
+  padding: 12px 8px;
+  box-sizing: border-box;
+  border-right: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.sidebar.closed {
+  width: 52px;
+}
+
+.sidebar-toggle {
+  align-self: flex-end;
+  width: 34px;
+  height: 34px;
+  margin: 0 0 8px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar nav a {
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar nav a:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.sidebar nav a.active {
+  background: rgba(128, 128, 128, 0.25);
+  font-weight: 600;
+}
+
+/* min-width: 0 lets wide tables scroll instead of stretching the page. */
+.layout-main {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    width: 140px;
+  }
+}
+
+/* Leave the side panel off printed pages. */
+@media print {
+  .sidebar {
+    display: none;
+  }
+}

@@ -1,3 +1,10 @@
+/**
+ * AccountSettings.jsx
+ *
+ * Account settings popup where the logged-in user can edit their profile
+ * and change their password. The two are saved independently, so each has
+ * its own state, error messages and submit handler.
+ */
 import { useEffect, useState } from "react";
 import { changePassword, getMe, updateMe } from "../api/account";
 import { useAuth } from "../context/AuthContext";
@@ -6,10 +13,13 @@ import { errorMessage } from "../utils/errors";
 // Turns a backend error into { field: "message" }. Anything that is not a
 // field error becomes { detail: "message" } and is shown at the top.
 function toErrors(err, fallback) {
+  // Response body sent by the server (undefined if there was no response).
   const data = err.response?.data;
   if (data && typeof data === "object" && !Array.isArray(data)) {
     const out = {};
     for (const [key, value] of Object.entries(data)) {
+      // A field may have one message or a list of them.
+      // [].concat() handles both, then we join them into one string.
       out[key] = [].concat(value).join(" ");
     }
     return out;
@@ -17,6 +27,7 @@ function toErrors(err, fallback) {
   return { detail: errorMessage(err, fallback) };
 }
 
+// Shows the error for one input, or nothing if that field has no error.
 const FieldError = ({ errors, name }) =>
   errors[name] ? <div className="field-error">{errors[name]}</div> : null;
 
@@ -25,26 +36,31 @@ const FieldError = ({ errors, name }) =>
  *   1. Profile: username, name, email
  *   2. Password: current, new, confirm
  * Clicking outside does not close it, so typing is never lost by accident.
+ *
+ * @param {Function} onClose - called when the popup should be closed
  */
 export default function AccountSettings({ onClose }) {
+  // Used to keep the logged-in user's details in sync after a save.
   const { updateUser } = useAuth();
 
   // ---------- Profile ----------
   const [profile, setProfile] = useState(null); // null while loading
   const [profileErrors, setProfileErrors] = useState({});
-  const [profileMsg, setProfileMsg] = useState("");
-  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMsg, setProfileMsg] = useState(""); // success message
+  const [profileBusy, setProfileBusy] = useState(false); // true while saving
 
   // ---------- Password ----------
   const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [next, setNext] = useState(""); // the new password
+  const [confirm, setConfirm] = useState(""); // new password typed again
   const [pwErrors, setPwErrors] = useState({});
-  const [pwMsg, setPwMsg] = useState("");
-  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState(""); // success message
+  const [pwBusy, setPwBusy] = useState(false); // true while saving
 
+  // True if either form is saving. Used to block closing the popup.
   const busy = profileBusy || pwBusy;
 
+  // Load the current profile once, when the popup opens.
   useEffect(() => {
     getMe()
       .then(setProfile)
@@ -59,21 +75,26 @@ export default function AccountSettings({ onClose }) {
       if (e.key === "Escape" && !busy) onClose();
     }
     window.addEventListener("keydown", onKey);
+    // Cleanup: remove the old listener before adding a new one or unmounting.
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
+  // Builds an onChange handler that updates one field of the profile,
+  // e.g. setField("email").
   const setField = (field) => (e) =>
     setProfile({ ...profile, [field]: e.target.value });
 
+  // Submit handler for the profile form.
   async function saveProfile(e) {
-    e.preventDefault();
+    e.preventDefault(); // stop the browser from reloading the page
+    // Ignore double submits, and submits before the profile has loaded.
     if (profileBusy || !profile) return;
     setProfileBusy(true);
     setProfileErrors({});
     setProfileMsg("");
     try {
       const saved = await updateMe(profile);
-      setProfile(saved);
+      setProfile(saved); // show the values as the server stored them
       updateUser({ username: saved.username }); // header shows the new name
       setProfileMsg("Profile saved.");
     } catch (err) {
@@ -83,10 +104,12 @@ export default function AccountSettings({ onClose }) {
     }
   }
 
+  // Submit handler for the password form.
   async function savePassword(e) {
     e.preventDefault();
     if (pwBusy) return;
     setPwMsg("");
+    // Check the match here, so no request is sent if they differ.
     if (next !== confirm) {
       setPwErrors({ confirm: "The two new passwords do not match." });
       return;
@@ -95,6 +118,7 @@ export default function AccountSettings({ onClose }) {
     setPwErrors({});
     try {
       await changePassword(current, next);
+      // Clear the inputs so passwords don't stay on screen.
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -107,6 +131,7 @@ export default function AccountSettings({ onClose }) {
   }
 
   return (
+    // Dimmed background. It has no onClick on purpose (see the note above).
     <div className="modal-backdrop">
       <div
         className="modal settings"
@@ -117,6 +142,7 @@ export default function AccountSettings({ onClose }) {
         <h2>Account settings</h2>
 
         {/* ===== Profile ===== */}
+        {/* noValidate turns off the browser's own checks */}
         <form onSubmit={saveProfile} noValidate>
           <h3>Login details</h3>
           {profileErrors.detail && (
@@ -127,6 +153,7 @@ export default function AccountSettings({ onClose }) {
             <p className="edit-hint">Loading...</p>
           )}
 
+          {/* Inputs appear only after the profile has loaded */}
           {profile && (
             <>
               <label htmlFor="acc-username">Username</label>
@@ -139,6 +166,7 @@ export default function AccountSettings({ onClose }) {
               />
               <FieldError errors={profileErrors} name="username" />
 
+              {/* First and last name side by side */}
               <div className="row two">
                 <div>
                   <label htmlFor="acc-first">First name</label>
@@ -230,6 +258,7 @@ export default function AccountSettings({ onClose }) {
             </div>
           )}
           <div className="actions">
+            {/* Disabled until all three boxes are filled in */}
             <button
               type="submit"
               disabled={pwBusy || !current || !next || !confirm}

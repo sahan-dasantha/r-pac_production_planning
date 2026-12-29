@@ -26,9 +26,9 @@ export const DEPARTMENTS = [
     tabs: [
       { to: OFFSET, label: "Home", end: true },
       { to: `${OFFSET}/job-plan`, label: "Job Plans" },
-      { to: `${OFFSET}/main-sheet`, label: "Main Sheet" },
+      { to: `${OFFSET}/main-sheet`, label: "Main Sheet", side: true },
       { to: `${OFFSET}/daily-job-plan`, label: "Daily Job Plan" },
-      { to: `${OFFSET}/references`, label: "References" },
+      { to: `${OFFSET}/references`, label: "References", side: true },
     ],
   },
   { slug: "rfid", name: "RFID", ready: false },
@@ -43,9 +43,9 @@ export const DEPARTMENTS = [
     tabs: [
       { to: "/pfl", label: "Home", end: true },
       { to: "/pfl/job-plan", label: "Job Plans" },
-      { to: "/pfl/main-sheet", label: "Main Sheet" },
+      { to: "/pfl/main-sheet", label: "Main Sheet", side: true },
       { to: "/pfl/daily-job-plan", label: "Daily Job Plan" },
-      { to: "/pfl/references", label: "References" },
+      { to: "/pfl/references", label: "References", side: true },
     ],
   },
   { slug: "heat-transfer", name: "HEAT TRANSFER", ready: false },
