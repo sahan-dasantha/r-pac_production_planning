@@ -15,7 +15,7 @@ Addresses for the dashboard:
 from flask import Flask, jsonify, request
 
 import reference_db
-
+import batch_db
 app = Flask(__name__)
 
 
@@ -61,11 +61,65 @@ def references():
         return jsonify({"deleted": str(body.get("reference")).strip()})
     return jsonify({"error": "That reference is not in the table."}), 404
 
-
+@app.route("/api/batches/preview", methods=["POST"])
+def preview_batch():
+    file = request.files.get("file")
+    if not file:
+        return jsonify({"error": "Choose an Excel file."}), 400
+    try:
+        columns, rows = batch_db.read_sheet(file.read())
+    except ValueError as problem:
+        return jsonify({"error": str(problem)}), 400
+    except Exception:
+        app.logger.exception("Preview failed")
+        return jsonify({"error": "Could not read that file. Use an .xlsx file."}), 400
+    return jsonify({"filename": file.filename, "columns": columns, "rows": rows})
 # The plan routes (/api/plan ...) come back in Part 5, when the ASP rules are ready.
+
+@app.route("/api/batches", methods=["GET", "POST"])
+def batches():
+    if request.method == "GET":
+        return jsonify({"batches": batch_db.list_batches()})
+    file = request.files.get("file")
+    if not file:
+        return jsonify({"error": "Choose an Excel file."}), 400
+    try:
+        return jsonify({"batch_id": batch_db.add_batch(file.filename, file.read())})
+    except ValueError as problem:
+        return jsonify({"error": str(problem)}), 400
+    except Exception:
+        app.logger.exception("Upload failed")
+        return jsonify({"error": "Could not read that file. Use an .xlsx file."}), 400
+
+
+@app.route("/api/batches/<int:batch_id>", methods=["GET", "DELETE"])
+def batch(batch_id):
+    if request.method == "DELETE":
+        batch_db.delete_batch(batch_id)
+        return jsonify({"ok": True})
+    found = batch_db.get_batch(batch_id)
+    if not found:
+        return jsonify({"error": "That sheet was not found."}), 404
+    return jsonify(found)
+
+
+@app.route("/api/batches/<int:batch_id>/rows", methods=["POST"])
+def batch_rows(batch_id):
+    cells = (request.get_json(silent=True) or {}).get("cells")
+    if not isinstance(cells, list) or not any(c != "" for c in cells):
+        return jsonify({"error": "Fill in the work ticket first."}), 400
+    batch_db.add_row(batch_id, cells)
+    return jsonify({"ok": True})
+@app.route("/api/batches/selected", methods=["POST"])
+def save_selected():
+    body = request.get_json(silent=True) or {}
+    if not body.get("rows"):
+        return jsonify({"error": "Tick at least one order."}), 400
+    return jsonify({"batch_id": batch_db.save_rows(
+        body.get("filename"), body.get("columns"), body.get("rows"))})
 
 if __name__ == "__main__":
     reference_db.setup_tables()
-    print("Planner helper running. Open http://127.0.0.1:5001/api/machines to test.")
-    print("Keep this window open while you use the dashboard. Press Ctrl+C to stop.")
+    batch_db.setup_table()
+    print("Planner helper running on http://127.0.0.1:5001")
     app.run(host="127.0.0.1", port=5001, threaded=True)

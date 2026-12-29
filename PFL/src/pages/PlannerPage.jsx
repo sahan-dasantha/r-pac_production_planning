@@ -1,501 +1,289 @@
-import { useEffect, useMemo, useRef, useState } from "react"
-import { useNavigate } from "react-router"
-import { groupByMachine } from "../api/plannerApi"
-import { usePlanner } from "../context/PlannerContext"
-import PlannerBlock from "../components/PlannerBlock"
-import { formatDate } from "../utils/scheduleHelpers"
-import "./PlannerBlocks.css"
-import "./Tidy.css"
-import "./PlannerJob.css"
+import { useEffect, useRef, useState } from "react"
+import { addTicket, deleteBatch, getBatch, listBatches, previewBatch, saveSelected } from "../api/batchesApi"
+import { formatLongDate, todayIso } from "../utils/scheduleHelpers"
+import "./OrdersTools.css"
+import "./PlannerUpload.css"
 
-const PAGE_SIZE = 50
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/
 
-// "uncoded" becomes "Uncoded"
-function titleCase(text) {
-  return String(text ?? "")
-    .toLowerCase()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
-
-// "2026-11-26T12:42:11" becomes "26 Nov 2026, 12:42"
-function formatMade(text) {
-  const date = new Date(text)
-  if (Number.isNaN(date.getTime())) return text ?? ""
-  return date.toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+function show(value) {
+  if (typeof value === "number") return value.toLocaleString()
+  return String(value).replace(ISO, "$3/$2/$1")
 }
 
 function PlannerPage() {
-  const navigate = useNavigate()
-  const {
-    plan,
-    running,
-    seconds,
-    error,
-    helperUp,
-    source,
-    lastMaterial,
-    setLastMaterial,
-    startDate,
-    setStartDate,
-    removed,
-    removeJobs,
-    restoreJobs,
-    run,
-    clearAll,
-  } = usePlanner()
-
-  const [pages, setPages] = useState({}) // the page number of each machine block
-  const [selectMode, setSelectMode] = useState(false)
+  const [batches, setBatches] = useState([])
+  const [batch, setBatch] = useState(null)
+  const [draft, setDraft] = useState(null) // previewed, not saved yet
+  const [undo, setUndo] = useState(null) // what Cancel brings back after a save
+  const [search, setSearch] = useState("")
   const [selected, setSelected] = useState(() => new Set())
-  const [confirm, setConfirm] = useState(null)
-  const [notice, setNotice] = useState(null)
-  const dialogRef = useRef(null)
-  const fileInputRef = useRef(null)
+  const [ticket, setTicket] = useState(null) // null = form closed
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const fileRef = useRef(null)
+  const working = useRef(false) // stops double clicks without greying buttons
 
-  const meta = plan?.meta ?? {}
-  const warnings = plan?.warnings ?? []
-  const planDays = plan?.days ?? []
-  const proven = Boolean(meta.search_finished)
-
-  // Is there no sheet in the helper yet? (false only when the helper says so)
-  const needsFile = source?.has_file === false
-
-  // The jobs that are shown: the deleted ones are left out
-  const removedSet = useMemo(() => new Set(removed), [removed])
-  const visibleJobs = useMemo(
-    () => (plan?.jobs ?? []).filter((job) => !removedSet.has(job.so)),
-    [plan, removedSet]
-  )
-  const groups = useMemo(() => groupByMachine(visibleJobs), [visibleJobs])
-
-  // The deleted jobs that belong to the plan that is shown (for the "Removed jobs" list)
-  const removedJobs = useMemo(() => {
-    const byNumber = new Map((plan?.jobs ?? []).map((job) => [job.so, job]))
-    return removed.map((so) => byNumber.get(so) ?? { so })
-  }, [plan, removed])
-
-  const allSelected = visibleJobs.length > 0 && visibleJobs.every((job) => selected.has(job.so))
-
-  // Opens or closes the "Are you sure?" window
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (confirm && !dialog.open) dialog.showModal()
-    if (!confirm && dialog.open) dialog.close()
-  }, [confirm])
-
-  // The message with Undo disappears after 15 seconds
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 15000)
-    return () => clearTimeout(timer)
-  }, [notice])
-
-  // ---- Excel upload ----
-
-  function openFilePicker() {
-    if (fileInputRef.current) fileInputRef.current.click()
+  function resetView() {
+    setSelected(new Set())
+    setTicket(null)
+    setSearch("")
+    setUndo(null)
+    setError("")
   }
 
-  // The planner picked a sheet: upload it and run the plan straight away
-  function handleFileChosen(event) {
-    const file = event.target.files?.[0]
-    event.target.value = "" // so the same file can be picked again later
-    if (file) run(file)
+  async function open(id) {
+    setBatch(id ? await getBatch(id) : null)
+    setDraft(null)
+    resetView()
   }
 
-  // Asks first, then deletes the sheet, the plan and the chances
-  function handleDeleteSheet() {
-    if (window.confirm("Delete the uploaded Excel sheet and the plan? Your References table is not changed.")) {
-      clearAll()
+  async function refresh(id) {
+    const list = await listBatches()
+    setBatches(list)
+    await open(id ?? list[0]?.batch_id)
+  }
+
+  async function act(work) {
+    if (working.current) return
+    working.current = true
+    setBusy(true)
+    setError("")
+    try {
+      await work()
+    } catch (problem) {
+      setError(problem.message)
+    } finally {
+      working.current = false
+      setBusy(false)
     }
   }
 
-  // "Run planner" reuses the last sheet. If there is no sheet yet, it asks for one.
-  function handleRun() {
-    if (needsFile) openFilePicker()
-    else run()
-  }
+  useEffect(() => {
+    act(() => refresh())
+  }, [])
 
-  // ---- Selecting ----
-
-  function stopSelecting() {
-    setSelectMode(false)
-    setSelected(new Set())
-  }
-
-  function toggleOne(so) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(so)) next.delete(so)
-      else next.add(so)
-      return next
+  function chooseFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    act(async () => {
+      const preview = await previewBatch(file)
+      resetView()
+      setDraft(preview)
     })
   }
 
-  function togglePage(sos, all) {
-    setSelected((current) => {
-      const next = new Set(current)
-      sos.forEach((so) => (all ? next.delete(so) : next.add(so)))
-      return next
+  function saveSheet() {
+    const picked = draft.rows.filter((_, i) => selected.has(i))
+    if (picked.length === 0) {
+      setError("Tick at least one order to save.")
+      return
+    }
+    const before = { draft, selected }
+    act(async () => {
+      const { batch_id } = await saveSelected(draft.filename, draft.columns, picked)
+      await refresh(batch_id)
+      setUndo(before)
     })
   }
 
-  // A click on a row: in select mode it ticks the row, otherwise it opens the job
-  function clickRow(so) {
-    if (selectMode) toggleOne(so)
-    else navigate(`/planner/jobs/${encodeURIComponent(so)}`)
-  }
-
-  // ---- Deleting ----
-
-  function askDelete(sos) {
-    if (sos.length === 0) return
-
-    setConfirm({
-      sos,
-      title: sos.length === 1 ? `Delete SO ${sos[0]}?` : `Delete ${sos.length.toLocaleString()} jobs?`,
-      message:
-        "They disappear from this list now, and the planner leaves them out the next time you run it. You can undo it right after.",
+  function undoSave() {
+    const before = undo
+    act(async () => {
+      await deleteBatch(batch.batch_id)
+      await refresh()
+      setDraft(before.draft)
+      setSelected(before.selected)
     })
   }
 
-  function runDelete() {
-    const sos = confirm.sos
-    removeJobs(sos)
-    setSelected((current) => {
-      const next = new Set(current)
-      sos.forEach((so) => next.delete(so))
-      return next
-    })
-    setConfirm(null)
-    setNotice({
-      text: `Removed ${sos.length.toLocaleString()} job${sos.length === 1 ? "" : "s"}. Run the planner again to make a plan without ${sos.length === 1 ? "it" : "them"}.`,
-      undo: () => restoreJobs(sos),
+  function removeSheet() {
+    if (!window.confirm(`Delete ${draft ? draft.filename : batch.filename}?`)) return
+    if (draft) {
+      setDraft(null)
+      resetView()
+      return
+    }
+    act(async () => {
+      await deleteBatch(batch.batch_id)
+      await refresh()
     })
   }
 
-  function undoDelete() {
-    notice.undo()
-    setNotice({ text: "Undone. The jobs are back." })
+  const view = draft ?? batch
+  const columns = view?.columns ?? []
+  const rows = view?.rows ?? []
+  const text = search.trim().toLowerCase()
+  const shown = rows
+    .map((row, index) => ({ ...row, index }))
+    .filter((row) => !text || row.cells.map(show).join(" ").toLowerCase().includes(text))
+  const count = (status) => rows.filter((row) => row.status === status).length
+  const allSelected = shown.length > 0 && shown.every((row) => selected.has(row.index))
+
+  function toggle(indexes, on) {
+    const next = new Set(selected)
+    indexes.forEach((i) => (on ? next.add(i) : next.delete(i)))
+    setSelected(next)
   }
 
-  const skipped = Number(meta.rows_skipped_other_machines)
+  function inputType(column) {
+    const sample = rows.find((row) => row.cells[column] !== "")?.cells[column]
+    if (typeof sample === "number") return "number"
+    return ISO.test(sample) ? "date" : "text"
+  }
+
+  function saveTicket(event) {
+    event.preventDefault()
+    const cells = columns.map((_, i) => {
+      const value = ticket[i] ?? ""
+      return inputType(i) === "number" && value !== "" ? Number(value) : value
+    })
+    if (!cells.some((value) => value !== "")) {
+      setError("Fill in the work ticket first.")
+      return
+    }
+
+    // In a preview, the new ticket is added already ticked
+    if (draft) {
+      setDraft({ ...draft, rows: [...draft.rows, { status: "Pending", cells }] })
+      setSelected(new Set(selected).add(draft.rows.length))
+      setTicket(null)
+      setError("")
+      return
+    }
+
+    act(async () => {
+      await addTicket(batch.batch_id, cells)
+      await refresh(batch.batch_id)
+    })
+  }
 
   return (
     <div className="page">
-      <h1>Planner</h1>
-      <p className="subtitle">The real 7-K plan, made by the planner helper</p>
+      <p className="up-date">{formatLongDate(todayIso())}</p>
 
-      <section className="card planner-card">
-        <div className="planner-head">
-          <div>
-            <h2>Run the planner</h2>
-            <p className="planner-help">Makes the print plan with the planner helper on this laptop.</p>
-          </div>
-          <div className="planner-controls">
-            <label className="planner-field">
-              <span>Last material on the 7-K</span>
-              <select value={lastMaterial} onChange={(event) => setLastMaterial(event.target.value)}>
-                <option value="uncoated">Uncoated</option>
-                <option value="coated">Coated</option>
-              </select>
-            </label>
-            <label className="planner-field">
-              <span>Start date</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
-              />
-            </label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx"
-              hidden
-              onChange={handleFileChosen}
-              aria-label="Choose the planner's Excel sheet"
-            />
-            <button
-              className="btn-secondary"
-              type="button"
-              onClick={openFilePicker}
-              disabled={running}
-              title="Choose a new Excel sheet. The plan runs right after."
-            >
-              Upload Excel
-            </button>
-            {(source?.has_file || plan) && (
-              <button
-                className="btn-secondary"
-                type="button"
-                onClick={handleDeleteSheet}
-                disabled={running}
-                title="Delete the uploaded sheet and the plan"
-              >
-                Delete sheet
-              </button>
-            )}
-            <button className="btn-primary" type="button" onClick={handleRun} disabled={running}>
-              {running ? "Planning..." : "Run planner"}
-            </button>
-          </div>
-        </div>
-
-        <p className="helper-line">
-          <span
-            className={
-              helperUp === true
-                ? "helper-dot helper-dot-up"
-                : helperUp === false
-                  ? "helper-dot helper-dot-down"
-                  : "helper-dot"
-            }
-          />
-          {helperUp === null && "Checking the planner helper..."}
-          {helperUp === true && "The planner helper is running."}
-          {helperUp === false && "The planner helper is not running. Start it with: py planner_api.py"}
-        </p>
-
-        {/* Which sheet is in use */}
-        {helperUp !== false && (
-          <p className="planner-source">
-            {needsFile ? (
-              "Upload the planner's Excel sheet to start."
-            ) : source?.has_file ? (
-              <>
-                Sheet in use: <b>{source.filename || "uploaded sheet"}</b>
-                {source.uploaded_at && <> (uploaded {formatMade(source.uploaded_at)})</>}
-              </>
-            ) : null}
-          </p>
-        )}
-
-        {running && (
-          <div className="planner-running" role="status">
-            Planning... please wait ({seconds} s). This can take up to a minute.
-          </div>
-        )}
-
-        {error && (
-          <div className="problems" role="alert">
-            {error}
-          </div>
-        )}
-
-        {!plan && !running && !error && !needsFile && (
-          <p className="planner-empty">There is no plan yet. Press Run planner.</p>
-        )}
-
-        {plan && (
-          <div className="planner-result">
-            <div className="planner-status">
-              <span
-                className={
-                  proven ? "planner-badge planner-badge-proven" : "planner-badge planner-badge-partial"
-                }
-              >
-                {proven ? "Proven best" : "Best found so far"}
-              </span>
-              <span>{meta.label}</span>
-            </div>
-
-            <p className="planner-made">
-              Made {formatMade(meta.generated_at)}. Start date{" "}
-              {meta.start_date ? formatDate(meta.start_date) : ""}. Last material on the 7-K:{" "}
-              {titleCase(meta.last_material)}.
-            </p>
-
-            {Number.isFinite(skipped) && (
-              <p className="planner-made">
-                {skipped.toLocaleString()} row{skipped === 1 ? "" : "s"} of other machines{" "}
-                {skipped === 1 ? "was" : "were"} skipped. Only the 7-K rows are planned.
-              </p>
-            )}
-
-            <div className="planner-facts">
-              <div className="planner-fact">
-                <span>Jobs planned</span>
-                <b>{Number(meta.jobs_planned ?? 0).toLocaleString()}</b>
-              </div>
-              <div className="planner-fact">
-                <span>Waiting</span>
-                <b>{Number(meta.jobs_waiting ?? 0).toLocaleString()}</b>
-              </div>
-              <div className="planner-fact">
-                <span>Need a decision</span>
-                <b>{Number(meta.jobs_need_decision ?? 0).toLocaleString()}</b>
-              </div>
-              <div className="planner-fact">
-                <span>Clicks planned (per day: {Number(meta.capacity_per_day ?? 0).toLocaleString()})</span>
-                <b>{Number(meta.total_clicks_planned ?? 0).toLocaleString()}</b>
-              </div>
-              <div className="planner-fact">
-                <span>Blanket changes</span>
-                <b>{Number(meta.blanket_changes ?? 0).toLocaleString()}</b>
-              </div>
-            </div>
-
-            {warnings.map((warning) => (
-              <p className="planner-warning" key={warning} role="alert">
-                {warning}
-              </p>
-            ))}
-
-            {planDays.length > 0 && (
-              <div className="planner-days">
-                {planDays.slice(0, 14).map((day) => (
-                  <div className="planner-day" key={day.date}>
-                    <b>{formatDate(day.date)}</b>
-                    <span>{Number(day.jobs).toLocaleString()} jobs</span>
-                    <span>{Number(day.clicks_planned).toLocaleString()} clicks</span>
-                    <span className="planner-day-unused">
-                      {Number(day.clicks_unused).toLocaleString()} unused
-                    </span>
-                  </div>
-                ))}
-                {planDays.length > 14 && (
-                  <div className="planner-day">
-                    <span>and {planDays.length - 14} more days</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      {removed.length > 0 && (
-        <details className="removed-jobs">
-          <summary>
-            Removed jobs ({removed.length.toLocaleString()}). The planner leaves them out when you run it.
-          </summary>
-          <ul>
-            {removedJobs.map((job) => (
-              <li key={job.so}>
-                <span className="so-text">SO {job.so}</span>
-                {job.customer && <span>{job.customer}</span>}
-                <button type="button" className="link-button" onClick={() => restoreJobs([job.so])}>
-                  Restore
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {notice && (
-        <div className="orders-notice" role="status">
-          <span>{notice.text}</span>
-          <span className="orders-notice-actions">
-            {notice.undo && (
-              <button type="button" className="orders-notice-button" onClick={undoDelete}>
-                Undo
-              </button>
-            )}
-            <button type="button" className="orders-notice-button" onClick={() => setNotice(null)}>
-              Close
-            </button>
-          </span>
-        </div>
-      )}
-
-      {plan && visibleJobs.length > 0 && (
-        <div className="planner-toolbar">
-          <span className="orders-count">{visibleJobs.length.toLocaleString()} jobs</span>
-          <button
-            type="button"
-            className={selectMode ? "btn-secondary select-toggle select-toggle-on" : "btn-secondary select-toggle"}
-            aria-pressed={selectMode}
-            onClick={selectMode ? stopSelecting : () => setSelectMode(true)}
-          >
-            {selectMode ? "Done" : "Select"}
+      <section className="card up-card up-upload">
+        <h2>Upload sheet</h2>
+        <div className="up-buttons">
+          <input ref={fileRef} type="file" accept=".xlsx" hidden onChange={chooseFile} />
+          <button type="button" className="btn-primary" onClick={() => fileRef.current.click()}>
+            {busy ? "Please wait..." : "Choose Excel file"}
           </button>
-        </div>
-      )}
-
-      {selectMode && (
-        <div className="bulk-bar">
-          <span>
-            {selected.size === 0 ? (
-              "Tick the jobs you want to delete."
-            ) : (
-              <>
-                <b>{selected.size.toLocaleString()}</b> selected
-              </>
-            )}
-          </span>
-          {selected.size > 0 && !allSelected && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setSelected(new Set(visibleJobs.map((job) => job.so)))}
-            >
-              Select all {visibleJobs.length.toLocaleString()} jobs
+          {view && (
+            <button type="button" className="btn-danger" onClick={removeSheet}>
+              Delete the Excel sheet
             </button>
           )}
-          <span className="bulk-actions">
-            <button
-              type="button"
-              className="btn-danger"
-              disabled={selected.size === 0}
-              onClick={() => askDelete([...selected])}
-            >
-              Delete selected
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={selected.size === 0}
-              onClick={() => setSelected(new Set())}
-            >
-              Clear selection
-            </button>
-          </span>
         </div>
-      )}
+        <label className="up-batch">
+          <span>Planning batch</span>
+          <select value={batch?.batch_id ?? ""} onChange={(e) => act(() => open(Number(e.target.value)))}>
+            {batches.length === 0 && <option value="">No sheet uploaded yet</option>}
+            {batches.map((b) => (
+              <option key={b.batch_id} value={b.batch_id}>
+                {b.filename} · {new Date(b.uploaded_at).toLocaleDateString("en-GB")} · {b.orders} orders
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
 
-      {groups.map((group) => (
-        <PlannerBlock
-          key={group.machine}
-          machine={group.machine}
-          jobs={group.jobs}
-          days={planDays}
-          page={pages[group.machine] ?? 1}
-          pageSize={PAGE_SIZE}
-          onPageChange={(value) => setPages((current) => ({ ...current, [group.machine]: value }))}
-          selectMode={selectMode}
-          selected={selected}
-          onToggleOne={toggleOne}
-          onTogglePage={togglePage}
-          onRowClick={clickRow}
-          onAskDelete={askDelete}
-        />
-      ))}
+      {error && <div className="problems" role="alert">{error}</div>}
 
-      <dialog ref={dialogRef} className="confirm-dialog" onClose={() => setConfirm(null)}>
-        {confirm && (
-          <>
-            <h2>{confirm.title}</h2>
-            <p>{confirm.message}</p>
-            <div className="confirm-actions">
-              <button type="button" className="btn-secondary" onClick={() => setConfirm(null)}>
-                Cancel
-              </button>
-              <button type="button" className="btn-danger" onClick={runDelete}>
-                Delete
+      {view && (
+        <>
+          <section className="card up-card up-plan">
+            <div>
+              <small>{draft ? "Preview, not saved yet" : "Sheet to plan"}</small>
+              <h2>{view.filename}</h2>
+              <small>
+                {count("Planned")} of {rows.length} planned · {count("Pending")} pending · {count("Skipped")} skipped
+              </small>
+            </div>
+            <div className="up-head">
+              {draft && (
+                <button type="button" className="btn-primary" onClick={saveSheet}>
+                  {busy ? "Saving..." : "Save"}
+                </button>
+              )}
+              {!draft && undo && (
+                <button type="button" className="btn-secondary" onClick={undoSave}>
+                  Cancel
+                </button>
+              )}
+              {!draft && (
+                <button type="button" className="btn-primary"
+                  onClick={() => setError("The planning rules are not connected yet.")}>
+                  Plan orders
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="card up-card">
+            <div className="up-head">
+              <h2>Sheet contents</h2>
+              <input type="search" placeholder="Search the sheet..." aria-label="Search the sheet"
+                value={search} onChange={(e) => setSearch(e.target.value)} />
+              <button type="button" className="btn-primary up-add" onClick={() => setTicket(ticket ? null : {})}>
+                {ticket ? "Close" : "+ Add new work ticket"}
               </button>
             </div>
-          </>
-        )}
-      </dialog>
+            <small>
+              {shown.length} of {rows.length} orders · {columns.length} columns
+              {draft && ` · ${selected.size} selected`}
+            </small>
+
+            {ticket && (
+              <form className="up-form" onSubmit={saveTicket}>
+                {columns.map((name, i) => (
+                  <label key={i}>
+                    <span>{name}</span>
+                    <input type={inputType(i)} step="any" value={ticket[i] ?? ""}
+                      onChange={(e) => setTicket({ ...ticket, [i]: e.target.value })} />
+                  </label>
+                ))}
+                <button type="submit" className="btn-primary">Save work ticket</button>
+              </form>
+            )}
+
+            <div className="up-scroll">
+              <table className="up-table">
+                <thead>
+                  <tr>
+                    <th>
+                      {draft && (
+                        <input type="checkbox" aria-label="Select all" checked={allSelected}
+                          onChange={() => toggle(shown.map((r) => r.index), !allSelected)} />
+                      )} No.
+                    </th>
+                    <th>Plan status</th>
+                    {columns.map((name, i) => <th key={i}>{name}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => (
+                    <tr key={row.index}>
+                      <td>
+                        {draft && (
+                          <input type="checkbox" aria-label={`Select row ${row.index + 1}`}
+                            checked={selected.has(row.index)}
+                            onChange={(e) => toggle([row.index], e.target.checked)} />
+                        )} {row.index + 1}
+                      </td>
+                      <td className="up-status">{row.status}</td>
+                      {row.cells.map((value, i) => (
+                        <td key={i} className={typeof value === "number" ? "up-num" : ""}>{show(value)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   )
 }

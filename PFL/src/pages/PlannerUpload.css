@@ -1,0 +1,22 @@
+.up-date { margin: 0; font-weight: 600; }
+.up-card { margin-top: 16px; padding: 16px; }
+.up-card h2 { margin: 0; font-size: 18px; }
+.up-card small { color: var(--muted); }
+.up-upload, .up-plan, .up-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.up-buttons { display: flex; flex-direction: column; gap: 8px; }
+.up-batch { flex: 1 1 280px; display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.up-plan { justify-content: space-between; border-left: 3px solid var(--gold); }
+.up-plan button:disabled { opacity: 0.55; cursor: not-allowed; }
+.up-add { margin-left: auto; }
+.up-card select, .up-head input, .up-form input {
+  padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--surface); color: var(--umber); font: inherit;
+}
+.up-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
+.up-form label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.up-scroll { max-height: 65vh; overflow: auto; margin-top: 10px; border: 1px solid var(--line); }
+.up-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
+.up-table th, .up-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.up-table th { position: sticky; top: 0; background: var(--gold-wash); color: var(--gold-deep); text-transform: uppercase; }
+.up-table .up-num { text-align: right; }
+.up-status { color: var(--muted); font-weight: 600; }
