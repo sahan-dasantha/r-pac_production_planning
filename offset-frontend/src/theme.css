@@ -37,11 +37,11 @@
   --accent: #d32f20;
 
   /* The blue-to-red banner gradient */
-  --brand-gradient: linear-gradient(
+  --brand-gradient-soft: linear-gradient(
     115deg,
-    #0b3d91 0%,
-    #1d56c9 55%,
-    #d32f20 100%
+    rgba(11, 61, 145, 0.95) 0%,
+    rgba(29, 86, 201, 0.95) 55%,
+    rgba(211, 47, 32, 0.95) 100%
   );
 
   /* Status colours (text + soft background) */
@@ -92,11 +92,11 @@
   --on-primary: #ffffff;
 
   --accent: #ef5a4a;
-  --brand-gradient: linear-gradient(
+  --brand-gradient-soft: linear-gradient(
     115deg,
-    #0a2a66 0%,
-    #16439a 55%,
-    #b3261b 100%
+    rgba(10, 42, 102, 0.7) 0%,
+    rgba(22, 67, 154, 0.7) 55%,
+    rgba(179, 38, 27, 0.7) 100%
   );
 
   --ok: #5cd28c;

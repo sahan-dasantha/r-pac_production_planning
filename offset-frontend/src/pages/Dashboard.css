@@ -17,10 +17,13 @@
   align-items: center;
   margin-bottom: 20px;
   padding: 16px 24px;
-  background: var(--brand-gradient);
+  background: var(--brand-gradient-soft); /* was var(--brand-gradient) */
+  backdrop-filter: blur(6px); /* new: frosted-glass look, optional */
   border-bottom: 3px solid var(--accent);
   border-radius: 14px;
   box-shadow: var(--shadow);
+  position: relative;
+  z-index: 30;
 }
 .dash header h1 {
   margin: 0;
@@ -133,7 +136,7 @@
   color: var(--primary-text);
 }
 .tabs a.active {
-  background: var(--brand-gradient);
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
   border-color: transparent;
   color: #fff;
   font-weight: 600;
@@ -330,4 +333,48 @@ tbody tr:hover td {
   .row.two {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Wallpaper for every page after login ---------- */
+.app-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* Stronger overlay than the login page: tables and forms need to stay easy to read. */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 88%, transparent),
+      color-mix(in srgb, var(--bg) 94%, transparent)
+    ),
+    url("/jakub-zerdzicki-m1rcaB0tStg-unsplash.jpg") center / cover no-repeat;
+}
+/* Light mode: the photo is only a faint hint, so no grey patches show */
+:root:not([data-theme="dark"]) .app-bg::before {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 94%, transparent),
+      color-mix(in srgb, var(--bg) 97%, transparent)
+    ),
+    url("/jakub-zerdzicki-m1rcaB0tStg-unsplash.jpg") center / cover no-repeat;
+}
+
+/* ---------- Tabs in light mode ---------- */
+/* Unselected tabs: solid white with a clearer border */
+:root:not([data-theme="dark"]) .tabs a:not(.active) {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+:root:not([data-theme="dark"]) .tabs a:not(.active):hover {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+}
+
+/* Selected tab: solid blue with white text */
+:root:not([data-theme="dark"]) .tabs a.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 35%, transparent);
 }

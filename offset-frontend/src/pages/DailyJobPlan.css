@@ -131,3 +131,24 @@
   justify-content: center;
   padding: 24px;
 }
+
+/* ---------- See-through Daily Job Plan page ---------- */
+/* Date table */
+.files-table {
+  /* Lower % = more transparent */
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Heading row of the date table */
+.files-table th {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+/* Date search box */
+.files-toolbar input {
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}

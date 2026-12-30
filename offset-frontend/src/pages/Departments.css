@@ -60,7 +60,7 @@
   gap: 10px;
   min-height: 170px;
   padding: 20px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
   border: 1px solid var(--line);
   border-top: 4px solid var(--primary);
   border-radius: 14px;
@@ -164,4 +164,21 @@
   .dept-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Wallpaper (department list page only) ---------- */
+.dept-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* The top layer is the theme background colour at 80-92% strength, so the
+     photo shows softly and the text stays readable in light AND dark mode.
+     Smaller numbers = clearer photo. Bigger numbers = fainter photo. */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 8%, transparent),
+      color-mix(in srgb, var(--bg) 82%, transparent)
+    ),
+    url("/jakub-zerdzicki-m1rcaB0tStg-unsplash.jpg") center / cover no-repeat;
 }

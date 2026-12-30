@@ -478,3 +478,50 @@
   border-color: var(--danger-solid);
   color: var(--danger);
 }
+
+/* =====================================================================
+   Transparent table: the wallpaper shows through
+   ===================================================================== */
+
+/* The card around the table */
+.sheet-table-card {
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+}
+
+/* The scroll box: frosted-glass blur goes HERE (see the note below) */
+.sheet-table-scroll {
+  background: transparent;
+  backdrop-filter: blur(6px);
+}
+.sheet-table-card .sheet-table {
+  background: transparent;
+}
+
+/* Body cells: quite see-through */
+.sheet-table-card .sheet-table tbody td {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+
+/* Heading row and the frozen "No." column: nearly solid, because other cells
+   scroll underneath them and would show through and look messy */
+.sheet-table-card .sheet-table thead th,
+.sheet-table-card .sheet-table tbody td:first-child {
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+}
+
+/* Hover, selected and ticked colour for the frozen column */
+.sheet-table-card .sheet-table tbody tr:hover td:first-child,
+.sheet-table-card .sheet-table tbody tr.selected td:first-child,
+.sheet-table-card .sheet-table tbody tr.ticked td:first-child {
+  background:
+    linear-gradient(var(--primary-wash), var(--primary-wash)),
+    color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+/* Light mode: more solid card and cells, still slightly see-through */
+:root:not([data-theme="dark"]) .sheet-table-card {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+:root:not([data-theme="dark"]) .sheet-table-card .sheet-table tbody td {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}

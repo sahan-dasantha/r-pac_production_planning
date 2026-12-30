@@ -28,7 +28,7 @@ export default function AppLayout({ department }) {
     ));
 
   return (
-    <div className="dash">
+    <div className="dash app-bg">
       <AppHeader department={department} />
 
       <div className="layout-body">

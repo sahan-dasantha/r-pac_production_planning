@@ -21,7 +21,7 @@ export default function DepartmentSelect() {
   const last = getLastDepartment(); // the department this computer opened last
 
   return (
-    <div className="dash">
+    <div className="dash dept-bg">
       <AppHeader />
 
       <main className="dept-page">

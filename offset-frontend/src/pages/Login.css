@@ -19,7 +19,14 @@
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: var(--rp-bg);
+  /* The theme background colour is laid over the photo, so it works in light and dark mode. */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 75%, transparent),
+      color-mix(in srgb, var(--bg) 95%, transparent)
+    ),
+    url("/anastasia-samborskaya-SpHEGtU7L14-unsplash.jpg") center / cover
+      no-repeat;
   color: var(--rp-ink);
   font-family:
     "Inter",
@@ -37,6 +44,7 @@
   inset: 0 0 auto 0;
   height: 46vh;
   background: var(--brand-gradient);
+  opacity: 0.62;
   border-bottom: 4px solid var(--rp-red);
 }
 

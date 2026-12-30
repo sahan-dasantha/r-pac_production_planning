@@ -625,3 +625,31 @@
   color: var(--primary-text);
   font-weight: 600;
 }
+/* ---------- See-through cards on the Home tab ---------- */
+.upload-panel,
+.sheet-summary {
+  /* Lower % = more transparent */
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ---------- See-through panels on the Job Plans tab ---------- */
+/* Sales orders panel, and the card that holds the job breakdown */
+.so-card,
+.detail-card {
+  /* Lower % = more transparent */
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Job breakdown panel */
+.breakdown {
+  background: color-mix(in srgb, var(--panel) 40%, transparent);
+}
+
+/* The small boxes inside it, kept a little more solid for reading */
+.breakdown .tile {
+  background: color-mix(in srgb, var(--tile) 55%, transparent);
+}
